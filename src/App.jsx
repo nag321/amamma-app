@@ -10,8 +10,7 @@ import WelcomePage from "./pages/WelcomePage";
 import DashboardPage from "./pages/DashboardPage";
 import DietPlanPage from "./pages/DietPlanPage";
 import VitalsAndHistoryPage from "./pages/VitalsAndHistoryPage";
-import BondingStoriesPage from "./pages/BondingStoriesPage";
-
+import AmmaVoiceStories from "./pages/AmmaVoiceStories";
 function App() {
   return (
     <MotionConfig reducedMotion="user">
@@ -38,11 +37,7 @@ function App() {
 
           {/* Page 6: Vitals & Health History */}
           <Route path="/vitals" element={<VitalsAndHistoryPage />} />
-
-          {/* Page 7: Amma Bonding Voice Stories */}
-          <Route path="/bonding-stories" element={<BondingStoriesPage />} />
-          <Route path="/stories" element={<Navigate to="/bonding-stories" replace />} />
-          <Route path="/vault-stories" element={<Navigate to="/bonding-stories" replace />} />
+          <Route path="/AmmaVoiceStories" element={<AmmaVoiceStories />} />
 
           {/* Fallback for any unknown path */}
           <Route path="*" element={<Navigate to="/" replace />} />

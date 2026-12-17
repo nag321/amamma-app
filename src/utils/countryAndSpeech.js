@@ -52,32 +52,124 @@ const SPEECH_LOCALE_MAP = {
   en: "en-IN",
 };
 
+const FEMALE_NAME_HINTS = [
+  "female",
+  "woman",
+  "natural",
+  "neural",
+  "priya",
+  "veena",
+  "shruti",
+  "swara",
+  "lekha",
+  "heera",
+  "aditi",
+  "kavya",
+  "ananya",
+  "samantha",
+  "victoria",
+  "zira",
+  "hazel",
+  "aria",
+  "ava",
+];
+
+function pickFemaleFallbackVoice(voices, lang = "en") {
+  if (!Array.isArray(voices) || voices.length === 0) return null;
+  const prefix = String(lang || "en").toLowerCase();
+
+  const langMatches = voices.filter((v) =>
+    String(v.lang || "").toLowerCase().startsWith(prefix)
+  );
+  const indianMatches = voices.filter((v) =>
+    String(v.lang || "").toLowerCase().endsWith("-in")
+  );
+  const pool =
+    langMatches.length > 0
+      ? langMatches
+      : indianMatches.length > 0
+      ? indianMatches
+      : voices;
+
+  return (
+    pool.find((v) => {
+      const name = String(v.name || "").toLowerCase();
+      return FEMALE_NAME_HINTS.some((hint) => name.includes(hint));
+    }) || pool[0]
+  );
+}
+
 export function speakText(text, lang = "en", onStart, onEnd) {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-    onEnd?.();
+  const safeStart = typeof onStart === "function" ? onStart : () => {};
+  const safeEnd = typeof onEnd === "function" ? onEnd : () => {};
+
+  if (
+    !text ||
+    typeof window === "undefined" ||
+    !("speechSynthesis" in window) ||
+    typeof SpeechSynthesisUtterance === "undefined"
+  ) {
+    safeEnd();
     return;
   }
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = SPEECH_LOCALE_MAP[lang] || "en-IN";
-  utterance.rate = 0.95;
-  utterance.pitch = 1.05;
 
-  const voices = window.speechSynthesis.getVoices();
-  const matched =
-    voices.find((v) => v.lang.toLowerCase().startsWith(lang.toLowerCase())) ||
-    voices.find((v) => v.lang.toLowerCase().includes("in"));
-  if (matched) utterance.voice = matched;
+  try {
+    window.speechSynthesis.cancel();
+    if (window.speechSynthesis.paused) {
+      window.speechSynthesis.resume();
+    }
+  } catch {
+    // Ignore synth state errors
+  }
 
-  utterance.onstart = () => onStart?.();
-  utterance.onend = () => onEnd?.();
-  utterance.onerror = () => onEnd?.();
+  const normalizedLang = String(lang || "en").toLowerCase().slice(0, 2);
+  const utterance = new SpeechSynthesisUtterance(String(text));
+  utterance.lang = SPEECH_LOCALE_MAP[normalizedLang] || "en-IN";
+  utterance.rate = 0.92;
+  utterance.pitch = 1.1;
 
-  window.speechSynthesis.speak(utterance);
+  try {
+    const voices = window.speechSynthesis.getVoices();
+    const matched = pickFemaleFallbackVoice(voices, normalizedLang);
+    if (matched) {
+      utterance.voice = matched;
+      utterance.lang = matched.lang;
+    }
+  } catch {
+    // Ignore voice query errors
+  }
+
+  let ended = false;
+  const done = () => {
+    if (ended) return;
+    ended = true;
+    safeEnd();
+  };
+
+  utterance.onstart = () => {
+    safeStart();
+  };
+  utterance.onend = () => {
+    done();
+  };
+  utterance.onerror = (event) => {
+    if (event?.error === "interrupted" || event?.error === "canceled") return;
+    done();
+  };
+
+  try {
+    window.speechSynthesis.speak(utterance);
+  } catch {
+    done();
+  }
 }
 
 export function stopSpeech() {
   if (typeof window !== "undefined" && "speechSynthesis" in window) {
-    window.speechSynthesis.cancel();
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // Ignore cancel errors
+    }
   }
 }

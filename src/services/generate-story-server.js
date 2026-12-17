@@ -1,33 +1,11 @@
-/**
- * Amma story generator: backend route (Node 18+ and Express).
- *
- * Setup:
- *   npm i express
- *   export ANTHROPIC_API_KEY=your-key        (never put this key in React code)
- *   optional: export STORY_MODEL=claude-sonnet-4-5
- *
- * Use it in your server:
- *   const express = require("express");
- *   const app = express();
- *   app.set("trust proxy", true);
- *   app.use(express.json({ limit: "10kb" }));
- *   app.use("/api/generate-story", require("./generate-story-server"));
- *   app.listen(3001);
- *
- * Dev proxy so the React app can call "/api/generate-story":
- *   Vite: server.proxy = { "/api": "http://localhost:3001" } in vite.config.js
- *   CRA : "proxy": "http://localhost:3001" in package.json
- */
+import express from "express";
 
-const express = require("express");
 const router = express.Router();
-
-const API_KEY = process.env.ANTHROPIC_API_KEY;
-const MODEL = process.env.STORY_MODEL || "claude-sonnet-4-5";
 
 const CATEGORIES = [
   "Mythology",
   "Pride Leaders",
+  "Freedom Fighters",
   "Chinna Kathalu",
   "Moral Stories",
   "Motivational",
@@ -44,6 +22,8 @@ const CATEGORY_BRIEFS = {
     "A gentle story from Indian mythology (Ramayana, Mahabharata, Puranas), for example Abhimanyu, Prahlada, Krishna, Hanuman, Ganesha, Sita or Savitri. Stay faithful to tradition, avoid battle gore, and focus on love, devotion, courage, or a baby listening in the womb.",
   "Pride Leaders":
     "A short inspiring story about a real, widely admired leader or pioneer, especially women, from India or the world. Use only well-documented facts. Never invent quotes, dates or statistics; if unsure of a detail, stay general.",
+  "Freedom Fighters":
+    "A short inspiring story about a real freedom fighter or courage icon, especially women leaders, with gentle warmth and well-documented facts. Never invent quotes, dates or statistics.",
   "Chinna Kathalu":
     "A tiny original village-style bedtime tale with nature, birds, animals, rivers or trees. Simple, soothing and sweet.",
   "Moral Stories":
@@ -64,9 +44,9 @@ Rules:
 - Reply with ONLY a JSON object: {"title": "...", "summary": "...", "script": "..."}
   title: under 8 words. summary: one short line. script: the story.`;
 
-const dailyCache = new Map(); // "date|category|lang" -> story
-const recentDaily = new Map(); // "category|lang" -> recent titles
-const hits = new Map(); // ip -> timestamps (rate limit for non-daily)
+const dailyCache = new Map();
+const recentDaily = new Map();
+const hits = new Map();
 
 function rateLimited(ip) {
   const now = Date.now();
@@ -75,23 +55,21 @@ function rateLimited(ip) {
   recent.push(now);
   hits.set(key, recent);
 
-  // Prevent unbounded memory growth from stale IP entries
   if (hits.size > 1000) {
     for (const [storedIp, timestamps] of hits.entries()) {
       const valid = timestamps.filter((t) => now - t < 3600000);
-      if (valid.length === 0) {
-        hits.delete(storedIp);
-      } else {
-        hits.set(storedIp, valid);
-      }
+      if (valid.length === 0) hits.delete(storedIp);
+      else hits.set(storedIp, valid);
     }
   }
 
-  return recent.length > 20; // 20 fresh stories per hour per IP
+  return recent.length > 20;
 }
 
 function parseStory(text) {
-  const cleaned = text.replace(/```json|```/g, "").trim();
+  const cleaned = String(text || "")
+    .replace(/```json|```/gi, "")
+    .trim();
   const start = cleaned.indexOf("{");
   const end = cleaned.lastIndexOf("}");
   if (start === -1 || end === -1) throw new Error("No JSON in reply");
@@ -104,7 +82,7 @@ function parseStory(text) {
   return { title, summary, script };
 }
 
-async function askModel({ category, lang, topic = "", avoidTitles = [] }) {
+async function askGemini({ apiKey, model, category, lang, topic = "", avoidTitles = [] }) {
   const avoid = avoidTitles.length
     ? `\nDo not repeat or closely resemble these earlier titles: ${avoidTitles.join("; ")}.`
     : "";
@@ -115,29 +93,27 @@ async function askModel({ category, lang, topic = "", avoidTitles = [] }) {
 Category: ${category}. ${CATEGORY_BRIEFS[category]}${topicLine}${avoid}
 Write one new story now.`;
 
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    model
+  )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+  const res = await fetch(url, {
     method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": API_KEY,
-      "anthropic-version": "2023-06-01",
-    },
+    headers: { "content-type": "application/json" },
     body: JSON.stringify({
-      model: MODEL,
-      max_tokens: 900,
-      system: SYSTEM_PROMPT,
-      messages: [{ role: "user", content: userPrompt }],
+      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+      generationConfig: { maxOutputTokens: 900 },
     }),
+    signal: AbortSignal.timeout(20000),
   });
 
-  if (!res.ok) throw new Error(`AI API ${res.status}`);
+  if (!res.ok) throw new Error(`Gemini API ${res.status}`);
   const data = await res.json();
-  const text = (data.content || [])
-    .filter((b) => b.type === "text")
-    .map((b) => b.text)
-    .join("");
+  const parts = data.candidates?.[0]?.content?.parts || [];
+  const rawText = parts.map((p) => p.text || "").join("");
 
-  const story = parseStory(text);
+  const story = parseStory(rawText);
   const needsScript = LANGS[lang].script;
   if (
     needsScript &&
@@ -151,16 +127,27 @@ Write one new story now.`;
 
 async function generate(args) {
   try {
-    return await askModel(args);
-  } catch {
-    return askModel(args); // one retry for a malformed reply
+    return await askGemini(args);
+  } catch (err) {
+    const msg = String(err?.message || "");
+    const retryable =
+      msg.includes("No JSON") ||
+      msg.includes("Missing fields") ||
+      msg.includes("Bad length") ||
+      msg.includes("Wrong language script") ||
+      err?.name === "SyntaxError";
+    if (!retryable) throw err;
+    return askGemini(args);
   }
 }
 
 router.post("/", async (req, res) => {
   try {
-    if (!API_KEY) {
-      return res.status(500).json({ error: "Server is missing ANTHROPIC_API_KEY" });
+    const apiKey = process.env.GEMINI_API_KEY;
+    const model = process.env.STORY_MODEL || "gemini-3.5-flash-lite";
+
+    if (!apiKey) {
+      return res.status(500).json({ error: "Server is missing GEMINI_API_KEY" });
     }
 
     const { category, lang, daily, dateKey } = req.body || {};
@@ -168,27 +155,28 @@ router.post("/", async (req, res) => {
       return res.status(400).json({ error: "Invalid category or language" });
     }
 
-    const topic = String(req.body?.topic || "")
+    const topic = String(req.body?.topic || req.body?.customRequest || "")
       .replace(/[\r\n]+/g, " ")
       .trim()
       .slice(0, 140);
 
     const avoidTitles = (
-      Array.isArray(req.body.avoidTitles) ? req.body.avoidTitles : []
+      Array.isArray(req.body?.avoidTitles) ? req.body.avoidTitles : []
     )
       .slice(0, 15)
       .map((t) => String(t).slice(0, 120));
 
-    // Daily story: generated once per day, shared by everyone
     if (daily) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateKey))) {
         return res.status(400).json({ error: "Invalid dateKey" });
       }
-      const key = `${dateKey}|${category}|${lang}`;
+      const key = `${dateKey}|${category}|${lang}|${model}`;
       if (dailyCache.has(key)) return res.json(dailyCache.get(key));
 
       const recentKey = `${category}|${lang}`;
       const story = await generate({
+        apiKey,
+        model,
         category,
         lang,
         avoidTitles: recentDaily.get(recentKey) || [],
@@ -204,18 +192,19 @@ router.post("/", async (req, res) => {
       return res.json(story);
     }
 
-    // On-demand story: always fresh, rate-limited
     if (rateLimited(req.ip)) {
       return res
         .status(429)
         .json({ error: "Too many new stories. Please try again later." });
     }
 
-    return res.json(await generate({ category, lang, topic, avoidTitles }));
+    return res.json(
+      await generate({ apiKey, model, category, lang, topic, avoidTitles })
+    );
   } catch (err) {
     console.error("generate-story failed:", err.message);
     return res.status(502).json({ error: "Could not create a story right now" });
   }
 });
 
-module.exports = router;
+export default router;

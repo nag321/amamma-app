@@ -760,11 +760,11 @@ export default function DashboardPage() {
             </Link>
 
             <Link
-              to="/vault-stories"
+              to="/AmmaVoiceStories"
               className="inline-flex items-center gap-1 bg-white hover:bg-pink-50 text-pink-900 border border-pink-200 px-3 py-1.5 rounded-xl text-xs font-semibold transition"
             >
               <FolderHeart className="w-3.5 h-3.5 text-pink-600" />
-              <span>Vault &amp; Stories</span>
+              <span> Stories</span>
             </Link>
           </div>
         </header>

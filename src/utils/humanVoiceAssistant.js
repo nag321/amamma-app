@@ -2,33 +2,123 @@ import { speakText, stopSpeech } from "./countryAndSpeech";
 
 const AUTO_VOICE_PREF_KEY = "amma_auto_human_voice";
 
-const FEMALE_VOICE_HINTS = [
-  "female", "woman", "priya", "veena", "shruti", "swara", "lekha",
-  "heera", "aditi", "kavya", "ananya", "samantha", "victoria", "zira", "hazel",
+const WARM_FEMALE_HINTS = [
+  "natural",
+  "neural",
+  "online",
+  "female",
+  "woman",
+  "girl",
+  "priya",
+  "veena",
+  "shruti",
+  "swara",
+  "lekha",
+  "heera",
+  "aditi",
+  "kavya",
+  "ananya",
+  "samantha",
+  "victoria",
+  "zira",
+  "hazel",
+  "aria",
+  "ava",
+  "jenny",
+  "sonia",
 ];
 
-function pickGentleFemaleVoice(voices, localePrefix) {
-  if (!Array.isArray(voices) || voices.length === 0) return null;
-  const langMatches = voices.filter((v) =>
-    String(v.lang || "").toLowerCase().startsWith(localePrefix)
-  );
-  const pool = langMatches.length > 0 ? langMatches : voices;
+const NON_MATERNAL_HINTS = [
+  "male",
+  "man",
+  "boy",
+  "ravi",
+  "prabhu",
+  "daniel",
+  "arthur",
+  "david",
+  "mark",
+  "alex",
+  "fred",
+  "rishi",
+  "guy",
+  "ryan",
+];
 
-  return (
-    pool
-      .map((voice) => {
-        const hay = `${voice.name || ""} ${voice.voiceURI || ""}`.toLowerCase();
-        let score = 0;
-        if (String(voice.lang || "").toLowerCase().startsWith(`${localePrefix}-in`)) score += 10;
-        else if (String(voice.lang || "").toLowerCase().startsWith(localePrefix)) score += 6;
-        if (FEMALE_VOICE_HINTS.some((hint) => hay.includes(hint))) score += 12;
-        if (/\b(male|ravi|prabhu|daniel|arthur|david|mark|alex|fred)\b/.test(hay) && !hay.includes("female")) {
-          score -= 8;
-        }
-        return { voice, score };
-      })
-      .sort((a, b) => b.score - a.score)[0]?.voice || null
+let activeSessionId = 0;
+
+function getSafeVoices() {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+    return [];
+  }
+  try {
+    const list = window.speechSynthesis.getVoices();
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+export function pickWarmMotherVoice(voices, localePrefix = "en") {
+  if (!Array.isArray(voices) || voices.length === 0) return null;
+
+  const prefix = String(localePrefix || "en").toLowerCase();
+  const exactLangVoices = voices.filter((v) =>
+    String(v.lang || "").toLowerCase().startsWith(prefix)
   );
+  const pool = exactLangVoices.length > 0 ? exactLangVoices : voices;
+
+  const scored = pool
+    .map((voice) => {
+      const hay = `${voice.name || ""} ${voice.voiceURI || ""}`.toLowerCase();
+      const lang = String(voice.lang || "").toLowerCase();
+      let score = 0;
+
+      if (lang.startsWith(`${prefix}-in`)) score += 16;
+      else if (lang.startsWith(prefix)) score += 10;
+
+      if (
+        hay.includes("natural") ||
+        hay.includes("neural") ||
+        hay.includes("online") ||
+        hay.includes("wavenet")
+      ) {
+        score += 12;
+      }
+
+      if (hay.includes("female") || hay.includes("woman")) {
+        score += 15;
+      }
+
+      for (const hint of WARM_FEMALE_HINTS) {
+        if (hay.includes(hint)) score += 5;
+      }
+
+      const looksMale =
+        new RegExp(`\\b(${NON_MATERNAL_HINTS.join("|")})\\b`, "i").test(hay) &&
+        !hay.includes("female") &&
+        !hay.includes("woman");
+      if (looksMale) {
+        score -= 20;
+      }
+
+      if (voice.localService) {
+        score += 2;
+      }
+
+      return { voice, score };
+    })
+    .sort((a, b) => b.score - a.score);
+
+  return scored[0]?.voice || null;
+}
+
+function splitWarmPhrases(text) {
+  const cleaned = String(text || "").replace(/\s+/g, " ").trim();
+  if (!cleaned) return [];
+  const chunks =
+    cleaned.match(/[^.!?।,;:]+[.!?।,;:]+|[^.!?।,;:]+$/g) || [cleaned];
+  return chunks.map((c) => c.trim()).filter(Boolean);
 }
 
 function normalizeLangCode(raw) {
@@ -81,7 +171,12 @@ export function setAutoHumanVoiceEnabled(enabled) {
   }
 }
 
-export function getPageMottoAndQuestion(pageKey, lang = "en", motherName = "there", extra = {}) {
+export function getPageMottoAndQuestion(
+  pageKey,
+  lang = "en",
+  motherName = "there",
+  extra = {}
+) {
   const activeLang = resolvePreferredVoiceLang(lang, extra);
   const name = motherName && motherName !== "there" ? motherName : "";
 
@@ -169,7 +264,6 @@ export function getPageMottoAndQuestion(pageKey, lang = "en", motherName = "ther
     }
   }
 
-  // English (default)
   switch (pageKey) {
     case "register":
       return {
@@ -211,85 +305,228 @@ export function getPageMottoAndQuestion(pageKey, lang = "en", motherName = "ther
   }
 }
 
-export function speakHumanConversational({ text, lang = "en", extra = {}, onStart, onEnd }) {
+export function speakHumanConversational({
+  text,
+  lang = "en",
+  extra = {},
+  onStart,
+  onEnd,
+}) {
+  const sessionId = ++activeSessionId;
   const activeLang = resolvePreferredVoiceLang(lang, extra);
-  stopSpeech();
-  let completed = false;
-  let unlocked = false;
+  const phrases = splitWarmPhrases(text);
 
-  const cleanupListeners = () => {
-    window.removeEventListener("pointerdown", unlockAndSpeak);
-    window.removeEventListener("keydown", unlockAndSpeak);
+  try {
+    stopSpeech();
+  } catch {
+    // Ignore
+  }
+
+  let cancelled = false;
+  let startedOnce = false;
+  let queueStarted = false;
+  let pauseTimer = null;
+
+  const isCurrent = () => !cancelled && sessionId === activeSessionId;
+
+  const clearTimersAndListeners = () => {
+    if (pauseTimer) {
+      clearTimeout(pauseTimer);
+      pauseTimer = null;
+    }
+    if (typeof window !== "undefined") {
+      window.removeEventListener("pointerdown", handleGestureUnlock);
+      window.removeEventListener("keydown", handleGestureUnlock);
+      if (window.speechSynthesis) {
+        window.speechSynthesis.removeEventListener(
+          "voiceschanged",
+          handleVoicesChanged
+        );
+      }
+    }
   };
 
-  const startUtterance = () => {
-    if (completed) return;
+  const finishAll = () => {
+    if (!isCurrent()) return;
+    cancelled = true;
+    clearTimersAndListeners();
+    if (typeof onEnd === "function") {
+      onEnd();
+    }
+  };
+
+  const notifyStarted = () => {
+    if (!isCurrent() || startedOnce) return;
+    startedOnce = true;
+    if (typeof window !== "undefined") {
+      window.removeEventListener("pointerdown", handleGestureUnlock);
+      window.removeEventListener("keydown", handleGestureUnlock);
+    }
+    if (typeof onStart === "function") {
+      onStart();
+    }
+  };
+
+  const fallbackToSpeakText = () => {
+    if (!isCurrent()) return;
+    if (typeof speakText === "function") {
+      try {
+        speakText(
+          text,
+          activeLang,
+          () => notifyStarted(),
+          () => finishAll()
+        );
+        return;
+      } catch {
+        // Fall through
+      }
+    }
+    finishAll();
+  };
+
+  const speakPhraseAt = (index) => {
+    if (!isCurrent()) return;
+    if (index >= phrases.length) {
+      finishAll();
+      return;
+    }
+
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      completed = true;
-      cleanupListeners();
-      speakText(text, activeLang, onStart, onEnd);
+      fallbackToSpeakText();
       return;
     }
 
     const synth = window.speechSynthesis;
-    synth.cancel();
+    try {
+      if (synth.paused) synth.resume();
+    } catch {
+      // Ignore
+    }
 
-    const utterance = new SpeechSynthesisUtterance(text);
-    const localePrefix = activeLang === "te" ? "te" : activeLang === "hi" ? "hi" : "en";
-    const voices = synth.getVoices ? synth.getVoices() : [];
-    const matchedVoice = pickGentleFemaleVoice(voices, localePrefix);
+    const phrase = phrases[index];
+    const utterance = new SpeechSynthesisUtterance(phrase);
+    const voices = getSafeVoices();
+    const matchedVoice = pickWarmMotherVoice(voices, activeLang);
 
     if (matchedVoice) {
       utterance.voice = matchedVoice;
       utterance.lang = matchedVoice.lang;
     } else {
-      utterance.lang = activeLang === "te" ? "te-IN" : activeLang === "hi" ? "hi-IN" : "en-IN";
+      utterance.lang =
+        activeLang === "te" ? "te-IN" : activeLang === "hi" ? "hi-IN" : "en-IN";
     }
 
-    utterance.rate = 0.88;
+    const endsSentence = /[.!?।]$/.test(phrase);
+    utterance.rate = activeLang === "en" ? 0.87 : 0.85;
     utterance.pitch = 1.12;
     utterance.volume = 1;
 
     utterance.onstart = () => {
-      unlocked = true;
-      cleanupListeners();
-      if (onStart) onStart();
-    };
-    utterance.onend = () => {
-      completed = true;
-      cleanupListeners();
-      if (onEnd) onEnd();
-    };
-    utterance.onerror = () => {
-      if (!unlocked) return;
-      completed = true;
-      cleanupListeners();
-      if (onEnd) onEnd();
+      if (!isCurrent()) return;
+      notifyStarted();
     };
 
-    synth.speak(utterance);
+    utterance.onend = () => {
+      if (!isCurrent()) return;
+      if (index + 1 >= phrases.length) {
+        finishAll();
+        return;
+      }
+      const breathMs = endsSentence ? 240 : 120;
+      pauseTimer = setTimeout(() => {
+        speakPhraseAt(index + 1);
+      }, breathMs);
+    };
+
+    utterance.onerror = (event) => {
+      if (!isCurrent()) return;
+      if (event?.error === "interrupted" || event?.error === "canceled") {
+        return;
+      }
+      if (!startedOnce) {
+        fallbackToSpeakText();
+        return;
+      }
+      if (index + 1 < phrases.length) {
+        pauseTimer = setTimeout(() => {
+          speakPhraseAt(index + 1);
+        }, 120);
+      } else {
+        finishAll();
+      }
+    };
+
+    try {
+      synth.speak(utterance);
+    } catch {
+      fallbackToSpeakText();
+    }
   };
 
-  function unlockAndSpeak() {
-    if (unlocked || completed) return;
-    startUtterance();
+  function beginQueue() {
+    if (!isCurrent()) return;
+    if (!phrases.length) {
+      finishAll();
+      return;
+    }
+
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      fallbackToSpeakText();
+      return;
+    }
+
+    queueStarted = true;
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // Ignore
+    }
+    speakPhraseAt(0);
   }
 
-  startUtterance();
+  function handleVoicesChanged() {
+    if (!isCurrent()) return;
+    if (!startedOnce && !queueStarted) {
+      beginQueue();
+    }
+  }
+
+  function handleGestureUnlock() {
+    if (!isCurrent()) return;
+    if (!startedOnce) {
+      queueStarted = false;
+      beginQueue();
+    }
+  }
+
+  if (!phrases.length) {
+    finishAll();
+    return () => {};
+  }
+
+  beginQueue();
 
   if (typeof window !== "undefined" && window.speechSynthesis) {
-    const onVoicesChanged = () => {
-      if (!unlocked && !completed) startUtterance();
-    };
-    window.speechSynthesis.addEventListener("voiceschanged", onVoicesChanged, { once: true });
+    window.speechSynthesis.addEventListener("voiceschanged", handleVoicesChanged, {
+      once: true,
+    });
+    window.addEventListener("pointerdown", handleGestureUnlock, { once: true });
+    window.addEventListener("keydown", handleGestureUnlock, { once: true });
   }
 
-  window.addEventListener("pointerdown", unlockAndSpeak, { once: true });
-  window.addEventListener("keydown", unlockAndSpeak, { once: true });
-
   return () => {
-    completed = true;
-    cleanupListeners();
-    stopSpeech();
+    cancelled = true;
+    clearTimersAndListeners();
+    try {
+      window.speechSynthesis?.cancel();
+    } catch {
+      // Ignore
+    }
+    try {
+      stopSpeech();
+    } catch {
+      // Ignore
+    }
   };
 }

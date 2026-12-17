@@ -17,10 +17,8 @@ import {
   RefreshCw,
   X,
   Loader2,
-  Mic,
-  MicOff,
 } from "lucide-react";
-import { speakText, stopSpeech } from "../utils/countryAndSpeech";
+import { speakHumanConversational } from "./humanVoiceAssistant";
 
 /* -------------------------------------------------------------------------- */
 /*  DATA                                                                      */
@@ -35,9 +33,8 @@ const CATEGORIES = [
   { id: "Motivational", emoji: "🌟" },
 ];
 
-const CATEGORY_EMOJI = Object.fromEntries(
-  CATEGORIES.map((c) => [c.id, c.emoji])
-);
+const CATEGORY_EMOJI = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.emoji]));
+const CATEGORY_IDS = CATEGORIES.filter((c) => c.id !== "All").map((c) => c.id);
 
 const LANGS = [
   { code: "en", label: "English" },
@@ -45,13 +42,13 @@ const LANGS = [
   { code: "hi", label: "हिंदी" },
 ];
 
-const SPEECH_LOCALE_MAP = {
-  en: "en-IN",
-  te: "te-IN",
-  hi: "hi-IN",
-};
-
+/**
+ * Built-in stories (offline fallback + always-available classics).
+ * Fresh daily stories and "Tell me a new story" come from the AI service.
+ * If the service is unreachable, the page falls back to these.
+ */
 const STORY_BANK = [
+  /* ------------------------------ Mythology ------------------------------ */
   {
     id: "myth-abhimanyu",
     category: "Mythology",
@@ -96,6 +93,8 @@ const STORY_BANK = [
         "प्यारी बेटी और नन्हे बच्चे, नारद मुनि ने प्रह्लाद की माता को प्रेम से दया और भक्ति की बातें सुनाई थीं। गर्भ में सुनता नन्हा प्रह्लाद विश्वास और साहस से भरा हृदय लेकर बड़ा हुआ। अच्छी बातें बीज की तरह होती हैं। आज माँ वही बीज आप दोनों में बो रही है।",
     },
   },
+
+  /* ---------------------------- Pride Leaders ---------------------------- */
   {
     id: "leader-savitribai",
     category: "Pride Leaders",
@@ -140,6 +139,8 @@ const STORY_BANK = [
         "मेरी लाड़ली बेटी और नन्हे बच्चे, कल्पना चावला ने ऊँचाइयों को छुआ। आज आप अपने बच्चे को प्यार दे रही हैं। याद रखिए, आप अकेली नहीं हैं, माँ हर पल आपके साथ हैं।",
     },
   },
+
+  /* --------------------------- Chinna Kathalu ---------------------------- */
   {
     id: "chinna-banyan",
     category: "Chinna Kathalu",
@@ -184,6 +185,8 @@ const STORY_BANK = [
         "प्यारी बेटी और नन्हे बच्चे, सुबह की ओस की बूँद पत्तों को शीतलता देती है। माँ का प्यार भी हर दिन आपके और आपके बच्चे के साथ है। आप अकेली नहीं हैं।",
     },
   },
+
+  /* ----------------------------- Moral Stories --------------------------- */
   {
     id: "moral-lantern",
     category: "Moral Stories",
@@ -228,6 +231,8 @@ const STORY_BANK = [
         "प्यारी बेटी और नन्हे बच्चे, जैसे माँ बच्चे से प्यार से बोलती है, वैसे ही खुद से भी प्यार से पेश आइए। आप अकेली नहीं हैं, माँ हमेशा आपके साथ हैं।",
     },
   },
+
+  /* ------------------------------ Motivational --------------------------- */
   {
     id: "motive-seed",
     category: "Motivational",
@@ -279,6 +284,7 @@ const STORY_BANK = [
 /* -------------------------------------------------------------------------- */
 
 const LANG_LABEL = Object.fromEntries(LANGS.map((l) => [l.code, l.label]));
+const fillBox = { transformBox: "fill-box", transformOrigin: "center" };
 
 function localize(story, lang) {
   const code = story[lang] ? lang : "en";
@@ -292,7 +298,7 @@ function localize(story, lang) {
 }
 
 function splitSentences(text) {
-  return (text.match(/[^.!?।]+[.!?।]*/g) || [text])
+  return (String(text || "").match(/[^.!?।]+[.!?।]*/g) || [String(text || "")])
     .map((s) => s.trim())
     .filter(Boolean);
 }
@@ -304,94 +310,90 @@ function dayNumber() {
   );
 }
 
-function detectCategoryFromSpeech(spokenText, fallback = "Chinna Kathalu") {
-  const text = String(spokenText || "").trim();
-  const lower = text.toLowerCase();
-
-  if (
-    /\b(mythology|myth|abhimanyu|prahlada|mahabharata|purana)\b/.test(lower) ||
-    /పురాణ|అభిమన్యు|ప్రహ్లాద|మహాభారత|पौराणिक|अभिमन्यु|प्रह्लाद|महाभारत/.test(text)
-  ) {
-    return "Mythology";
-  }
-  if (
-    /\b(pride|leader|leaders|savitribai|kalpana|rani|freedom)\b/.test(lower) ||
-    /నాయకు|సావిత్రిబాయి|కల్పన|రాణి|नेता|सावित्रीबाई|कल्पना|रानी/.test(text)
-  ) {
-    return "Pride Leaders";
-  }
-  if (
-    /\b(chinna|small|short|banyan|dew|river|baby story)\b/.test(lower) ||
-    /చిన్న కథ|చిన్న|మర్రి|మంచు|छोटी कहानी|छोटी|बरगद|ओस/.test(text)
-  ) {
-    return "Chinna Kathalu";
-  }
-  if (
-    /\b(moral|kind|patience|lantern|lesson)\b/.test(lower) ||
-    /నీతి|ఓపిక|దయ|నైతిక|सीख|धैर्य|दया|नैतिक/.test(text)
-  ) {
-    return "Moral Stories";
-  }
-  if (
-    /\b(motivat|inspire|seed|ant|strong|courage|hope)\b/.test(lower) ||
-    /స్ఫూర్తి|ధైర్యం|విత్తనం|చీమ|प्रेरणा|हिम्मत|बीज|चींटी/.test(text)
-  ) {
-    return "Motivational";
-  }
-
-  return fallback;
+function todayKey() {
+  const d = new Date();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${m}-${day}`;
 }
 
-function getAskPrompt(lang, motherName) {
-  const namePart = motherName ? `${motherName}, ` : "";
-  if (lang === "te") {
-    return `${namePart}చిన్ని తల్లి, నీకు మరియు కడుపులో పాపాయికి ఏ కథ వినాలని ఉంది? పురాణ కథలా, చిన్ని కథలా, నీతి కథలా, స్ఫూర్తి కథలా లేక నాయకుల కథలా చెప్పండి.`;
+function getMotherNameFromStorage() {
+  try {
+    const profileRaw = localStorage.getItem("amma_user_profile");
+    if (profileRaw) {
+      const profile = JSON.parse(profileRaw);
+      if (profile?.name) return String(profile.name).trim();
+    }
+    const regRaw = localStorage.getItem("amma_saved_registration_form");
+    if (regRaw) {
+      const reg = JSON.parse(regRaw);
+      if (reg?.name) return String(reg.name).trim();
+    }
+  } catch {
+    // Ignore storage error
   }
-  if (lang === "hi") {
-    return `${namePart}प्यारी बेटी, आपको और नन्हे शिशु को कौन सी कहानी सुननी है? पौराणिक कथा, छोटी कहानी, नैतिक कहानी, प्रेरणादायक या महान हस्तियों की कहानी—बोलिए।`;
-  }
-  return `${namePart}sweet daughter, which story would you and your little baby love to hear? Tell me if you want Mythology, Pride Leaders, Chinna Kathalu, Moral Stories, or Motivational.`;
+  return "";
 }
 
-function buildFallbackStory(category, lang, topicHint = "", index = 0) {
-  const safeCat =
-    category && category !== "All" ? category : "Chinna Kathalu";
-  const matching = STORY_BANK.filter((s) => s.category === safeCat);
-  const bankPick =
-    matching[index % Math.max(1, matching.length)] || STORY_BANK[0];
-  const localized = localize(bankPick, lang);
+/* -------------------------------------------------------------------------- */
+/*  AI STORY SERVICE                                                          */
+/* -------------------------------------------------------------------------- */
 
-  const cleanTopic = String(topicHint || "").trim();
-  if (!cleanTopic) return localized;
+const STORY_API_URL = "/api/generate-story";
+const STORAGE_KEY = "amma_generated_stories_v1";
+const MAX_SAVED = 40;
 
-  if (lang === "te") {
+function loadSaved() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistSaved(list) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, MAX_SAVED)));
+  } catch {
+    // Storage full or blocked
+  }
+}
+
+async function requestStory({ category, lang, daily, avoidTitles = [] }) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30000);
+  try {
+    const res = await fetch(STORY_API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        category,
+        lang,
+        daily,
+        dateKey: todayKey(),
+        avoidTitles,
+      }),
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`Story service returned ${res.status}`);
+    const data = await res.json();
+    if (!data?.title || !data?.script) {
+      throw new Error("Invalid story payload from service");
+    }
     return {
-      ...localized,
-      id: `custom-${Date.now()}`,
-      title: `${localized.title} (${cleanTopic})`,
-      summary: `"${cleanTopic}" కోసం అమ్మ ప్రేమతో చెప్పే కథ.`,
-      script: `నా చిన్ని తల్లి, కడుపులో పాపాయి—నువ్వు "${cleanTopic}" గురించి అడిగావు కదా. అమ్మ ఎప్పుడూ నీ తోడుగా ఉంటుంది, నువ్వు ఒంటరివి కాదు. ${localized.script}`,
+      id: data.id || `ai-${Date.now()}`,
+      category: data.category || category || "Chinna Kathalu",
+      langCode: lang || "en",
+      languageLabel: LANG_LABEL[lang || "en"] || "English",
+      title: String(data.title).trim(),
+      summary: String(data.summary || "").trim(),
+      script: String(data.script).trim(),
     };
+  } finally {
+    clearTimeout(timer);
   }
-  if (lang === "hi") {
-    return {
-      ...localized,
-      id: `custom-${Date.now()}`,
-      title: `${localized.title} (${cleanTopic})`,
-      summary: `"${cleanTopic}" पर माँ की प्यार भरी कहानी।`,
-      script: `प्यारी बेटी और नन्हे शिशु—आपने "${cleanTopic}" के बारे में कहा। माँ हमेशा आपके साथ हैं, आप अकेली नहीं हैं। ${localized.script}`,
-    };
-  }
-  return {
-    ...localized,
-    id: `custom-${Date.now()}`,
-    title: `${localized.title} (${cleanTopic})`,
-    summary: `A loving story shaped around "${cleanTopic}".`,
-    script: `My dear daughter and little one, you asked about "${cleanTopic}". Amma is right here beside you, and you are never alone. ${localized.script}`,
-  };
 }
-
-const fillBox = { transformBox: "fill-box", transformOrigin: "center" };
 
 /* -------------------------------------------------------------------------- */
 /*  ILLUSTRATION: Amma telling a story to a mother-to-be                      */
@@ -458,12 +460,7 @@ function StoryTimeIllustration({ isSpeaking }) {
         animate={{ opacity: [0.75, 1, 0.75] }}
         transition={{ duration: 3, repeat: Infinity }}
       />
-      <path
-        d="M34 40 H54 L58 62 H30 Z"
-        fill="#fbbf24"
-        stroke="#b45309"
-        strokeWidth="1.5"
-      />
+      <path d="M34 40 H54 L58 62 H30 Z" fill="#fbbf24" stroke="#b45309" strokeWidth="1.5" />
 
       <rect y="214" width="400" height="46" fill="#fce7f3" />
       <ellipse cx="200" cy="232" rx="178" ry="24" fill="#f9a8d4" />
@@ -477,12 +474,9 @@ function StoryTimeIllustration({ isSpeaking }) {
         strokeDasharray="4 4"
       />
 
-      {/* ------------------------------ AMMA ------------------------------ */}
+      {/* AMMA */}
       <ellipse cx="105" cy="222" rx="52" ry="14" fill="#9d174d" />
-      <path
-        d="M62 222 Q58 165 105 152 Q152 165 148 222 Z"
-        fill="#db2777"
-      />
+      <path d="M62 222 Q58 165 105 152 Q152 165 148 222 Z" fill="#db2777" />
       <path
         d="M105 152 Q135 170 150 215 L136 220 Q125 180 100 160 Z"
         fill="#fbcfe8"
@@ -494,16 +488,7 @@ function StoryTimeIllustration({ isSpeaking }) {
         transition={{ duration: 2.4, repeat: isSpeaking ? Infinity : 0 }}
         style={fillBox}
       >
-        <rect
-          x="82"
-          y="186"
-          width="46"
-          height="28"
-          rx="3"
-          fill="#fff7ed"
-          stroke="#9d174d"
-          strokeWidth="1.5"
-        />
+        <rect x="82" y="186" width="46" height="28" rx="3" fill="#fff7ed" stroke="#9d174d" strokeWidth="1.5" />
         <line x1="105" y1="186" x2="105" y2="214" stroke="#9d174d" strokeWidth="1.5" />
         <line x1="88" y1="194" x2="100" y2="194" stroke="#f9a8d4" strokeWidth="1.5" />
         <line x1="88" y1="200" x2="100" y2="200" stroke="#f9a8d4" strokeWidth="1.5" />
@@ -511,72 +496,29 @@ function StoryTimeIllustration({ isSpeaking }) {
         <line x1="110" y1="200" x2="122" y2="200" stroke="#f9a8d4" strokeWidth="1.5" />
       </motion.g>
 
-      <path
-        d="M78 172 Q70 190 86 202"
-        stroke={skin}
-        strokeWidth="9"
-        strokeLinecap="round"
-        fill="none"
-      />
+      <path d="M78 172 Q70 190 86 202" stroke={skin} strokeWidth="9" strokeLinecap="round" fill="none" />
 
       <motion.g
         animate={isSpeaking ? { rotate: [-6, 9, -6] } : { rotate: 0 }}
-        transition={{
-          duration: 1.8,
-          repeat: isSpeaking ? Infinity : 0,
-          ease: "easeInOut",
-        }}
+        transition={{ duration: 1.8, repeat: isSpeaking ? Infinity : 0, ease: "easeInOut" }}
         style={{ transformBox: "view-box", transformOrigin: "132px 170px" }}
       >
-        <path
-          d="M132 170 Q150 178 158 192"
-          stroke={skin}
-          strokeWidth="9"
-          strokeLinecap="round"
-          fill="none"
-        />
+        <path d="M132 170 Q150 178 158 192" stroke={skin} strokeWidth="9" strokeLinecap="round" fill="none" />
         <circle cx="158" cy="193" r="5.5" fill={skin} />
       </motion.g>
 
       <motion.g
-        animate={
-          isSpeaking
-            ? { rotate: [-2.5, 2.5, -2.5], y: [0, -1.5, 0] }
-            : { rotate: 0, y: 0 }
-        }
-        transition={{
-          duration: 1.6,
-          repeat: isSpeaking ? Infinity : 0,
-          ease: "easeInOut",
-        }}
+        animate={isSpeaking ? { rotate: [-2.5, 2.5, -2.5], y: [0, -1.5, 0] } : { rotate: 0, y: 0 }}
+        transition={{ duration: 1.6, repeat: isSpeaking ? Infinity : 0, ease: "easeInOut" }}
         style={{ transformBox: "fill-box", transformOrigin: "50% 100%" }}
       >
         <rect x="99" y="138" width="12" height="16" fill={skin} />
         <circle cx="105" cy="88" r="10" fill="#d1d5db" stroke="#9ca3af" />
         <circle cx="105" cy="122" r="22" fill={skin} />
-        <path
-          d="M82 120 Q82 92 105 92 Q128 92 128 120 Q118 104 105 104 Q92 104 82 120 Z"
-          fill="#d1d5db"
-        />
+        <path d="M82 120 Q82 92 105 92 Q128 92 128 120 Q118 104 105 104 Q92 104 82 120 Z" fill="#d1d5db" />
         <circle cx="105" cy="112" r="2.4" fill="#dc2626" />
-        <circle
-          cx="97"
-          cy="122"
-          r="6.5"
-          fill="#fff"
-          fillOpacity="0.35"
-          stroke="#7c2d12"
-          strokeWidth="1.4"
-        />
-        <circle
-          cx="113"
-          cy="122"
-          r="6.5"
-          fill="#fff"
-          fillOpacity="0.35"
-          stroke="#7c2d12"
-          strokeWidth="1.4"
-        />
+        <circle cx="97" cy="122" r="6.5" fill="#fff" fillOpacity="0.35" stroke="#7c2d12" strokeWidth="1.4" />
+        <circle cx="113" cy="122" r="6.5" fill="#fff" fillOpacity="0.35" stroke="#7c2d12" strokeWidth="1.4" />
         <line x1="103.5" y1="122" x2="106.5" y2="122" stroke="#7c2d12" strokeWidth="1.4" />
         <circle cx="97" cy="122" r="2" fill="#31102f" />
         <circle cx="113" cy="122" r="2" fill="#31102f" />
@@ -588,35 +530,21 @@ function StoryTimeIllustration({ isSpeaking }) {
           rx="5"
           ry="1.8"
           fill="#be123c"
-          animate={
-            isSpeaking
-              ? { ry: [1.6, 4.4, 2, 3.8, 1.6] }
-              : { ry: 1.8 }
-          }
+          animate={isSpeaking ? { ry: [1.6, 4.4, 2, 3.8, 1.6] } : { ry: 1.8 }}
           transition={{ duration: 0.6, repeat: isSpeaking ? Infinity : 0 }}
         />
       </motion.g>
 
-      {/* ------------------------ MOTHER-TO-BE ---------------------------- */}
+      {/* MOTHER-TO-BE */}
       <ellipse cx="292" cy="222" rx="52" ry="14" fill="#0f766e" />
-      <path
-        d="M248 222 Q244 168 292 154 Q340 168 336 222 Z"
-        fill="#14b8a6"
-      />
+      <path d="M248 222 Q244 168 292 154 Q340 168 336 222 Z" fill="#14b8a6" />
 
       <motion.g
         animate={{ scale: [1, 1.03, 1] }}
         transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
         style={fillBox}
       >
-        <circle
-          cx="292"
-          cy="198"
-          r="34"
-          fill="#2dd4bf"
-          stroke="#0f766e"
-          strokeWidth="1.5"
-        />
+        <circle cx="292" cy="198" r="34" fill="#2dd4bf" stroke="#0f766e" strokeWidth="1.5" />
         <motion.circle
           cx="292"
           cy="198"
@@ -625,60 +553,26 @@ function StoryTimeIllustration({ isSpeaking }) {
           stroke="#fb7185"
           strokeWidth="1.5"
           strokeDasharray="3 3"
-          animate={
-            isSpeaking ? { scale: [1, 1.08, 1] } : { scale: [1, 1.03, 1] }
-          }
+          animate={isSpeaking ? { scale: [1, 1.08, 1] } : { scale: [1, 1.03, 1] }}
           transition={{ duration: isSpeaking ? 0.9 : 2.4, repeat: Infinity }}
           style={fillBox}
         />
         <motion.g
-          animate={
-            isSpeaking
-              ? { rotate: [-5, 5, -5], y: [0, -1.5, 0] }
-              : { rotate: [-2, 2, -2] }
-          }
-          transition={{
-            duration: isSpeaking ? 1.1 : 3,
-            repeat: Infinity,
-            ease: "easeInOut",
-          }}
+          animate={isSpeaking ? { rotate: [-5, 5, -5], y: [0, -1.5, 0] } : { rotate: [-2, 2, -2] }}
+          transition={{ duration: isSpeaking ? 1.1 : 3, repeat: Infinity, ease: "easeInOut" }}
           style={fillBox}
         >
           <ellipse cx="296" cy="206" rx="10" ry="8" fill="#fdba9a" />
           <circle cx="288" cy="193" r="8.5" fill="#fdba9a" />
           <circle cx="280" cy="203" r="3" fill="#fdba9a" />
           <circle cx="304" cy="214" r="3" fill="#fdba9a" />
-          <path
-            d="M284 193 q2.4 2.4 4.8 0"
-            stroke="#7c2d12"
-            strokeWidth="1.2"
-            fill="none"
-            strokeLinecap="round"
-          />
-          <path
-            d="M287 197 q2 1.6 4 0"
-            stroke="#be123c"
-            strokeWidth="1.1"
-            fill="none"
-            strokeLinecap="round"
-          />
+          <path d="M284 193 q2.4 2.4 4.8 0" stroke="#7c2d12" strokeWidth="1.2" fill="none" strokeLinecap="round" />
+          <path d="M287 197 q2 1.6 4 0" stroke="#be123c" strokeWidth="1.1" fill="none" strokeLinecap="round" />
         </motion.g>
       </motion.g>
 
-      <path
-        d="M262 172 Q254 200 276 218"
-        stroke={skin}
-        strokeWidth="8"
-        strokeLinecap="round"
-        fill="none"
-      />
-      <path
-        d="M322 172 Q330 200 308 218"
-        stroke={skin}
-        strokeWidth="8"
-        strokeLinecap="round"
-        fill="none"
-      />
+      <path d="M262 172 Q254 200 276 218" stroke={skin} strokeWidth="8" strokeLinecap="round" fill="none" />
+      <path d="M322 172 Q330 200 308 218" stroke={skin} strokeWidth="8" strokeLinecap="round" fill="none" />
       <circle cx="277" cy="218" r="5" fill={skin} />
       <circle cx="307" cy="218" r="5" fill={skin} />
 
@@ -688,45 +582,18 @@ function StoryTimeIllustration({ isSpeaking }) {
         style={{ transformBox: "fill-box", transformOrigin: "50% 100%" }}
       >
         <rect x="286" y="138" width="12" height="16" fill={skin} />
-        <path
-          d="M312 118 Q327 150 316 182"
-          stroke="#1f1235"
-          strokeWidth="9"
-          strokeLinecap="round"
-          fill="none"
-        />
+        <path d="M312 118 Q327 150 316 182" stroke="#1f1235" strokeWidth="9" strokeLinecap="round" fill="none" />
         <circle cx="316" cy="184" r="4" fill="#f472b6" />
         <circle cx="292" cy="122" r="21" fill={skin} />
-        <path
-          d="M270 122 Q270 96 292 96 Q314 96 314 122 Q302 106 292 106 Q280 106 270 122 Z"
-          fill="#1f1235"
-        />
+        <path d="M270 122 Q270 96 292 96 Q314 96 314 122 Q302 106 292 106 Q280 106 270 122 Z" fill="#1f1235" />
         <circle cx="302" cy="99" r="6" fill="#f472b6" />
         <circle cx="302" cy="99" r="2.5" fill="#fde047" />
         <circle cx="292" cy="113" r="2.4" fill="#dc2626" />
-        <path
-          d="M282 124 Q286 119 290 124"
-          stroke="#3b0a2e"
-          strokeWidth="2"
-          fill="none"
-          strokeLinecap="round"
-        />
-        <path
-          d="M294 124 Q298 119 302 124"
-          stroke="#3b0a2e"
-          strokeWidth="2"
-          fill="none"
-          strokeLinecap="round"
-        />
+        <path d="M282 124 Q286 119 290 124" stroke="#3b0a2e" strokeWidth="2" fill="none" strokeLinecap="round" />
+        <path d="M294 124 Q298 119 302 124" stroke="#3b0a2e" strokeWidth="2" fill="none" strokeLinecap="round" />
         <circle cx="281" cy="131" r="3" fill="#fda4af" opacity="0.7" />
         <circle cx="303" cy="131" r="3" fill="#fda4af" opacity="0.7" />
-        <path
-          d="M285 133 Q292 140 299 133"
-          stroke="#be123c"
-          strokeWidth="2"
-          fill="none"
-          strokeLinecap="round"
-        />
+        <path d="M285 133 Q292 140 299 133" stroke="#be123c" strokeWidth="2" fill="none" strokeLinecap="round" />
       </motion.g>
 
       {isSpeaking &&
@@ -739,18 +606,8 @@ function StoryTimeIllustration({ isSpeaking }) {
             fill="none"
             strokeLinecap="round"
             initial={{ opacity: 0 }}
-            animate={{
-              x: [0, 118],
-              y: [0, 62],
-              opacity: [0, 1, 0],
-              scale: [0.8, 1.25, 1.4],
-            }}
-            transition={{
-              duration: 1.8,
-              repeat: Infinity,
-              delay,
-              ease: "easeOut",
-            }}
+            animate={{ x: [0, 118], y: [0, 62], opacity: [0, 1, 0], scale: [0.8, 1.25, 1.4] }}
+            transition={{ duration: 1.8, repeat: Infinity, delay, ease: "easeOut" }}
             style={fillBox}
           />
         ))}
@@ -768,15 +625,8 @@ function StoryTimeIllustration({ isSpeaking }) {
           fill="#f43f5e"
           textAnchor="middle"
           initial={{ opacity: 0 }}
-          animate={{
-            y: [170, 135],
-            opacity: isSpeaking ? [0, 1, 0] : [0, 0.5, 0],
-          }}
-          transition={{
-            duration: isSpeaking ? 2.4 : 4,
-            repeat: Infinity,
-            delay: d,
-          }}
+          animate={{ y: [170, 135], opacity: isSpeaking ? [0, 1, 0] : [0, 0.5, 0] }}
+          transition={{ duration: isSpeaking ? 2.4 : 4, repeat: Infinity, delay: d }}
         >
           ♥
         </motion.text>
@@ -786,7 +636,7 @@ function StoryTimeIllustration({ isSpeaking }) {
 }
 
 /* -------------------------------------------------------------------------- */
-/*  STORY SCENE (opens when a story is tapped or dynamically requested)       */
+/*  STORY SCENE (opens when a story is tapped)                                */
 /* -------------------------------------------------------------------------- */
 
 function StoryScene({
@@ -831,18 +681,14 @@ function StoryScene({
                 Amma is telling a story
               </span>
               <span className="text-[11px] font-bold text-pink-800 bg-pink-50 border border-pink-200 px-2.5 py-0.5 rounded-full">
-                {CATEGORY_EMOJI[story.category] || "🌸"} {story.category} •{" "}
-                {story.languageLabel}
+                {CATEGORY_EMOJI[story.category]} {story.category} • {story.languageLabel}
               </span>
             </div>
             <h2 className="text-base sm:text-lg font-bold text-pink-950 leading-snug">
               {story.title}
             </h2>
             <p className="text-xs text-pink-600 font-medium">
-              For{" "}
-              {motherName
-                ? `${motherName} & Little One`
-                : "Mother & Little One"}
+              For {motherName ? `${motherName} & Little One` : "Mother & Little One"}
             </p>
           </div>
           <button
@@ -877,9 +723,7 @@ function StoryScene({
             type="button"
             onClick={onTogglePlay}
             className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition cursor-pointer ${
-              isSpeaking
-                ? "bg-rose-600 hover:bg-rose-700"
-                : "bg-pink-600 hover:bg-pink-700"
+              isSpeaking ? "bg-rose-600 hover:bg-rose-700" : "bg-pink-600 hover:bg-pink-700"
             }`}
           >
             {isSpeaking ? (
@@ -914,9 +758,7 @@ function StoryScene({
             <span
               key={i}
               className={`transition-colors rounded px-0.5 ${
-                i === activeSentence
-                  ? "bg-pink-200 text-pink-950 font-semibold"
-                  : ""
+                i === activeSentence ? "bg-pink-200 text-pink-950 font-semibold" : ""
               }`}
             >
               {s}{" "}
@@ -929,634 +771,411 @@ function StoryScene({
 }
 
 /* -------------------------------------------------------------------------- */
-/*  AI STORY SERVICE                                                          */
+/*  MAIN STORIES PAGE                                                         */
 /* -------------------------------------------------------------------------- */
 
-const STORY_API_URL = "/api/generate-story";
-const STORAGE_KEY = "amma_generated_stories_v1";
-const MAX_SAVED = 40;
-const CATEGORY_IDS = CATEGORIES.filter((c) => c.id !== "All").map((c) => c.id);
-
-function todayKey() {
-  const d = new Date();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${d.getFullYear()}-${m}-${day}`;
-}
-
-function loadSaved() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    return Array.isArray(raw) ? raw : [];
-  } catch {
-    return [];
-  }
-}
-
-function persistSaved(list) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, MAX_SAVED)));
-  } catch {
-    /* storage full or blocked */
-  }
-}
-
-async function requestStory({
-  category,
-  lang,
-  daily,
-  topic = "",
-  avoidTitles = [],
-}) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30000);
-  try {
-    const res = await fetch(STORY_API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        category,
-        lang,
-        daily,
-        topic,
-        dateKey: todayKey(),
-        avoidTitles,
-      }),
-      signal: controller.signal,
-    });
-    if (!res.ok) throw new Error(`Story service returned ${res.status}`);
-    const data = await res.json();
-    if (!data?.title || !data?.script) throw new Error("Incomplete story");
-    return {
-      title: String(data.title).trim(),
-      summary: String(data.summary || "").trim(),
-      script: String(data.script).trim(),
-    };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-function makeStory({ category, lang, title, summary, script, id }) {
-  const code = LANG_LABEL[lang] ? lang : "en";
-  return {
-    id: id || `gen-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    category,
-    langCode: code,
-    languageLabel: LANG_LABEL[code],
-    title,
-    summary,
-    script,
-  };
-}
-
-/* -------------------------------------------------------------------------- */
-/*  PAGE                                                                      */
-/* -------------------------------------------------------------------------- */
-
-export default function BondingStoriesPage() {
-  const [profile, setProfile] = useState(null);
-  const [lang, setLang] = useState("en");
-  const [category, setCategory] = useState("All");
-  const [savedStories, setSavedStories] = useState(loadSaved);
+export default function StoriesPage() {
+  const [selectedCategory, setSelectedCategory] = useState("All");
+  const [selectedLang, setSelectedLang] = useState("en");
+  const [savedStories, setSavedStories] = useState(() => loadSaved());
   const [dailyStory, setDailyStory] = useState(null);
-  const [openStoryId, setOpenStoryId] = useState(null);
+  const [activeStory, setActiveStory] = useState(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
-  const [activeSentence, setActiveSentence] = useState(-1);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [activeSentence, setActiveSentence] = useState(-1);
+  const [statusNote, setStatusNote] = useState("");
 
-  // Dynamic voice/text request state where Amma asks which story the user wants
-  const [requestedTopic, setRequestedTopic] = useState("");
-  const [isListeningRequest, setIsListeningRequest] = useState(false);
+  const motherName = useMemo(() => getMotherNameFromStorage(), []);
+  const stopVoiceRef = useRef(null);
+  const sentenceTimerRef = useRef(null);
 
-  const timersRef = useRef([]);
-  const recognitionRef = useRef(null);
-  const fallbackCursorRef = useRef(0);
-
-  const clearTimers = useCallback(() => {
-    timersRef.current.forEach(clearTimeout);
-    timersRef.current = [];
+  const clearSentenceTimer = useCallback(() => {
+    if (sentenceTimerRef.current) {
+      clearTimeout(sentenceTimerRef.current);
+      sentenceTimerRef.current = null;
+    }
   }, []);
 
-  const stopAll = useCallback(() => {
-    clearTimers();
-    stopSpeech();
+  const stopStoryVoice = useCallback(() => {
+    clearSentenceTimer();
+    if (typeof stopVoiceRef.current === "function") {
+      stopVoiceRef.current();
+      stopVoiceRef.current = null;
+    }
     setIsSpeaking(false);
     setActiveSentence(-1);
-  }, [clearTimers]);
+  }, [clearSentenceTimer]);
 
-  useEffect(() => {
-    try {
-      const user = JSON.parse(
-        localStorage.getItem("amma_user_profile") || "null"
-      );
-      setProfile(user);
-      if (user?.language && LANG_LABEL[user.language]) {
-        setLang(user.language);
-      }
-    } catch {
-      setProfile(null);
-    }
-    return () => {
-      stopAll();
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.stop();
-        } catch {
-          /* ignore */
-        }
-      }
-    };
-  }, [stopAll]);
+  const playStoryWithAmmaVoice = useCallback(
+    (storyObj) => {
+      if (!storyObj?.script) return;
+      stopStoryVoice();
 
-  const speakStory = useCallback(
-    (story) => {
-      stopAll();
-      const sentences = splitSentences(story.script);
-      let elapsed = 0;
+      const sentences = splitSentences(storyObj.script);
 
-      sentences.forEach((s, i) => {
-        const t = setTimeout(() => setActiveSentence(i), elapsed);
-        timersRef.current.push(t);
-        const words = s.trim().split(/\s+/).length;
-        elapsed += Math.max(1400, words * 360);
-      });
+      const startSentenceSync = () => {
+        clearSentenceTimer();
+        if (!sentences.length) return;
+        let idx = 0;
+        setActiveSentence(0);
 
-      speakText(
-        story.script,
-        story.langCode,
-        () => setIsSpeaking(true),
-        () => {
-          clearTimers();
+        const advance = () => {
+          if (idx >= sentences.length - 1) return;
+          const delayMs = Math.max(1800, sentences[idx].length * 65);
+          sentenceTimerRef.current = setTimeout(() => {
+            idx += 1;
+            setActiveSentence(idx);
+            advance();
+          }, delayMs);
+        };
+        advance();
+      };
+
+      stopVoiceRef.current = speakHumanConversational({
+        text: storyObj.script,
+        lang: storyObj.langCode || selectedLang,
+        onStart: () => {
+          setIsSpeaking(true);
+          startSentenceSync();
+        },
+        onEnd: () => {
+          clearSentenceTimer();
           setIsSpeaking(false);
           setActiveSentence(-1);
-        }
-      );
+          stopVoiceRef.current = null;
+        },
+      });
     },
-    [stopAll, clearTimers]
+    [clearSentenceTimer, selectedLang, stopStoryVoice]
+  );
+
+  const handleTogglePlay = useCallback(() => {
+    if (!activeStory) return;
+    if (isSpeaking) {
+      stopStoryVoice();
+    } else {
+      playStoryWithAmmaVoice(activeStory);
+    }
+  }, [activeStory, isSpeaking, playStoryWithAmmaVoice, stopStoryVoice]);
+
+  const handleOpenStory = useCallback(
+    (storyObj, autoPlay = true) => {
+      setActiveStory(storyObj);
+      if (autoPlay) {
+        playStoryWithAmmaVoice(storyObj);
+      } else {
+        stopStoryVoice();
+      }
+    },
+    [playStoryWithAmmaVoice, stopStoryVoice]
+  );
+
+  const handleCloseScene = useCallback(() => {
+    stopStoryVoice();
+    setActiveStory(null);
+  }, [stopStoryVoice]);
+
+  const fallbackStoryForCategory = useCallback(
+    (category, lang, excludeTitle = "") => {
+      const pool =
+        category === "All"
+          ? STORY_BANK
+          : STORY_BANK.filter((item) => item.category === category);
+      const candidates = pool.length ? pool : STORY_BANK;
+      const filtered = candidates.filter(
+        (item) => localize(item, lang).title !== excludeTitle
+      );
+      const list = filtered.length ? filtered : candidates;
+      const picked = list[dayNumber() % list.length];
+      return localize(picked, lang);
+    },
+    []
   );
 
   useEffect(() => {
     let cancelled = false;
-    const dailyCategory = CATEGORY_IDS[dayNumber() % CATEGORY_IDS.length];
+    const catForDaily =
+      selectedCategory === "All"
+        ? CATEGORY_IDS[dayNumber() % CATEGORY_IDS.length]
+        : selectedCategory;
 
-    requestStory({ category: dailyCategory, lang, daily: true })
-      .then((g) => {
-        if (cancelled) return;
-        setDailyStory(
-          makeStory({
-            id: `daily-${todayKey()}-${lang}`,
-            category: dailyCategory,
-            lang,
-            ...g,
-          })
-        );
+    setStatusNote("");
+    requestStory({
+      category: catForDaily,
+      lang: selectedLang,
+      daily: true,
+    })
+      .then((story) => {
+        if (!cancelled) setDailyStory(story);
       })
       .catch(() => {
-        if (!cancelled) setDailyStory(null);
+        if (!cancelled) {
+          setDailyStory(fallbackStoryForCategory(catForDaily, selectedLang));
+        }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [lang]);
+  }, [fallbackStoryForCategory, selectedCategory, selectedLang]);
 
-  const stories = useMemo(() => {
-    const generated = savedStories
-      .filter((s) => s.langCode === lang)
-      .map((s) => ({ ...s, languageLabel: LANG_LABEL[lang] }));
+  const handleGenerateNewStory = useCallback(async () => {
+    if (isGenerating) return;
+    stopStoryVoice();
+    setIsGenerating(true);
+    setStatusNote("");
 
-    const builtins = STORY_BANK.map((s) => localize(s, lang));
-    const fallbackDaily =
-      dailyStory || builtins[dayNumber() % builtins.length];
+    const targetCategory =
+      selectedCategory === "All"
+        ? CATEGORY_IDS[Math.floor(Math.random() * CATEGORY_IDS.length)]
+        : selectedCategory;
 
-    const list = [
-      { ...fallbackDaily, isDaily: true },
-      ...generated,
-      ...builtins,
-    ];
+    const avoidTitles = [
+      activeStory?.title,
+      dailyStory?.title,
+      ...savedStories.map((s) => s.title),
+    ].filter(Boolean);
 
-    return category === "All"
-      ? list
-      : list.filter((s) => s.category === category);
-  }, [savedStories, lang, category, dailyStory]);
+    try {
+      const fresh = await requestStory({
+        category: targetCategory,
+        lang: selectedLang,
+        daily: false,
+        avoidTitles,
+      });
 
-  const openStory = useMemo(
-    () => (openStoryId ? stories.find((s) => s.id === openStoryId) || null : null),
-    [openStoryId, stories]
-  );
-
-  const openAndPlay = useCallback(
-    (story) => {
-      setOpenStoryId(story.id);
-      speakStory(story);
-    },
-    [speakStory]
-  );
-
-  const createAndOpenStory = useCallback(
-    async ({ targetCategory, topicText = "" }) => {
-      if (isGenerating) return;
-      const chosenCategory =
-        targetCategory && targetCategory !== "All"
-          ? targetCategory
-          : CATEGORY_IDS[fallbackCursorRef.current % CATEGORY_IDS.length];
-
-      setIsGenerating(true);
-      setNotice("");
-
-      const avoidTitles = [
-        ...savedStories.map((s) => s.title),
-        ...STORY_BANK.map((s) => s[lang]?.title).filter(Boolean),
-      ];
-
-      try {
-        const g = await requestStory({
-          category: chosenCategory,
-          lang,
-          daily: false,
-          topic: topicText,
-          avoidTitles,
-        });
-        const story = makeStory({ category: chosenCategory, lang, ...g });
-        setSavedStories((prev) => {
-          const next = [story, ...prev].slice(0, MAX_SAVED);
-          persistSaved(next);
-          return next;
-        });
-        if (category !== "All" && category !== chosenCategory) {
-          setCategory(chosenCategory);
-        }
-        openAndPlay(story);
-      } catch {
-        const fallback = buildFallbackStory(
-          chosenCategory,
-          lang,
-          topicText,
-          fallbackCursorRef.current
-        );
-        fallbackCursorRef.current += 1;
-        setSavedStories((prev) => {
-          const next = [fallback, ...prev].slice(0, MAX_SAVED);
-          persistSaved(next);
-          return next;
-        });
-        if (category !== "All" && category !== chosenCategory) {
-          setCategory(chosenCategory);
-        }
-        setNotice(
-          "Playing from Amma's warm story collection while offline."
-        );
-        openAndPlay(fallback);
-      } finally {
-        setIsGenerating(false);
-      }
-    },
-    [isGenerating, savedStories, lang, category, openAndPlay]
-  );
-
-  const handleAmmaAskAndListen = useCallback(() => {
-    const promptLine = getAskPrompt(lang, profile?.motherName || "");
-    stopAll();
-    setNotice(promptLine);
-
-    const SpeechRecognition =
-      typeof window !== "undefined" &&
-      (window.SpeechRecognition || window.webkitSpeechRecognition);
-
-    speakText(
-      promptLine,
-      lang,
-      () => setIsSpeaking(true),
-      () => {
-        setIsSpeaking(false);
-        if (!SpeechRecognition) return;
-
-        try {
-          if (recognitionRef.current) {
-            recognitionRef.current.stop();
-          }
-          const rec = new SpeechRecognition();
-          recognitionRef.current = rec;
-          rec.lang = SPEECH_LOCALE_MAP[lang] || "en-IN";
-          rec.interimResults = false;
-          rec.maxAlternatives = 1;
-          setIsListeningRequest(true);
-
-          rec.onresult = (event) => {
-            const spoken = String(
-              event.results?.[0]?.[0]?.transcript || ""
-            ).trim();
-            setIsListeningRequest(false);
-            if (!spoken) return;
-
-            setRequestedTopic(spoken);
-            const detectedCat = detectCategoryFromSpeech(
-              spoken,
-              category === "All" ? "Chinna Kathalu" : category
-            );
-            setCategory(detectedCat);
-            createAndOpenStory({
-              targetCategory: detectedCat,
-              topicText: spoken,
-            });
-          };
-
-          rec.onerror = () => {
-            setIsListeningRequest(false);
-          };
-
-          rec.onend = () => {
-            setIsListeningRequest(false);
-          };
-
-          rec.start();
-        } catch {
-          setIsListeningRequest(false);
-        }
-      }
-    );
+      const updated = [fresh, ...savedStories].slice(0, MAX_SAVED);
+      setSavedStories(updated);
+      persistSaved(updated);
+      setActiveStory(fresh);
+      playStoryWithAmmaVoice(fresh);
+    } catch {
+      const fallback = fallbackStoryForCategory(
+        targetCategory,
+        selectedLang,
+        activeStory?.title || ""
+      );
+      setStatusNote("Showing a classic story from Amma's collection.");
+      setActiveStory(fallback);
+      playStoryWithAmmaVoice(fallback);
+    } finally {
+      setIsGenerating(false);
+    }
   }, [
-    lang,
-    profile?.motherName,
-    stopAll,
-    category,
-    createAndOpenStory,
+    activeStory?.title,
+    dailyStory?.title,
+    fallbackStoryForCategory,
+    isGenerating,
+    playStoryWithAmmaVoice,
+    savedStories,
+    selectedCategory,
+    selectedLang,
+    stopStoryVoice,
   ]);
 
-  const handleTopicSubmit = (e) => {
-    e.preventDefault();
-    const trimmed = requestedTopic.trim();
-    const detectedCat = detectCategoryFromSpeech(
-      trimmed,
-      category === "All" ? "Chinna Kathalu" : category
-    );
-    setCategory(detectedCat);
-    createAndOpenStory({
-      targetCategory: detectedCat,
-      topicText: trimmed,
-    });
-  };
+  useEffect(() => {
+    return () => {
+      stopStoryVoice();
+    };
+  }, [stopStoryVoice]);
 
-  const handleNext = () => {
-    const baseCategory =
-      openStory?.category ||
-      (category === "All" ? "Chinna Kathalu" : category);
-    createAndOpenStory({
-      targetCategory: baseCategory,
-      topicText: requestedTopic.trim(),
-    });
-  };
+  const visibleBankStories = useMemo(() => {
+    const base =
+      selectedCategory === "All"
+        ? STORY_BANK
+        : STORY_BANK.filter((s) => s.category === selectedCategory);
+    return base.map((item) => localize(item, selectedLang));
+  }, [selectedCategory, selectedLang]);
 
-  const handleClose = () => {
-    stopAll();
-    setOpenStoryId(null);
-  };
-
-  const motherName = profile?.motherName || "";
-  const askQuestionText = getAskPrompt(lang, motherName);
+  const visibleSavedStories = useMemo(() => {
+    return savedStories
+      .filter(
+        (s) =>
+          s.langCode === selectedLang &&
+          (selectedCategory === "All" || s.category === selectedCategory)
+      );
+  }, [savedStories, selectedCategory, selectedLang]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-pink-100/75 via-white to-rose-100/75 p-3 sm:p-6 lg:p-8">
-      <div className="max-w-6xl mx-auto space-y-6">
-        <header className="bg-white/95 backdrop-blur border border-pink-200 rounded-2xl px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xs">
-          <div className="flex items-center gap-3">
+    <div className="min-h-screen bg-gradient-to-b from-pink-50 via-rose-50/50 to-white text-pink-950 pb-12">
+      <header className="sticky top-0 z-20 bg-white/90 backdrop-blur border-b border-pink-100 px-4 py-3">
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
             <Link
-              to="/dashboard"
-              className="p-2 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-700 border border-pink-200 transition"
-              aria-label="Back to Dashboard"
+              to="/"
+              onClick={() => stopStoryVoice()}
+              className="p-2 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-700 border border-pink-200 transition shrink-0"
+              aria-label="Back to home"
             >
               <ArrowLeft className="w-4 h-4" />
             </Link>
-            <div>
-              <h1 className="font-bold text-pink-950 text-base sm:text-lg flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-pink-600" />
-                <span>Amma Bonding Voice Stories</span>
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-lg font-bold text-pink-950 truncate">
+                Amma's Baby Bonding Stories
               </h1>
-              <p className="text-xs text-pink-600 font-medium">
-                {motherName ? `${motherName} & Baby • ` : ""}
-                Warm Stories So You Never Feel Alone
+              <p className="text-xs text-pink-600 truncate">
+                Warm tales for {motherName || "you"} & little one
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-pink-50 p-1 rounded-xl border border-pink-200 text-xs font-semibold">
+          <div className="flex items-center gap-1.5 shrink-0">
             {LANGS.map((l) => (
               <button
                 key={l.code}
                 type="button"
                 onClick={() => {
-                  stopAll();
-                  setLang(l.code);
+                  stopStoryVoice();
+                  setSelectedLang(l.code);
                 }}
-                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
-                  lang === l.code
-                    ? "bg-pink-600 text-white"
-                    : "text-pink-800 hover:bg-pink-100"
+                className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                  selectedLang === l.code
+                    ? "bg-pink-600 text-white border-pink-600"
+                    : "bg-white text-pink-700 border-pink-200 hover:bg-pink-50"
                 }`}
               >
                 {l.label}
               </button>
             ))}
           </div>
-        </header>
+        </div>
+      </header>
 
-        <section className="bg-white border border-pink-200 rounded-3xl p-5 sm:p-6 shadow-xs space-y-5">
-          {/* Amma Asking Dynamically Which Story You Want */}
-          <div className="bg-gradient-to-r from-pink-50 via-rose-50/90 to-pink-50 border border-pink-200 rounded-3xl p-4 sm:p-5 space-y-4">
-            <div className="flex flex-col md:flex-row items-center gap-4">
-              <div className="w-full md:w-52 shrink-0">
-                <StoryTimeIllustration isSpeaking={isSpeaking} />
-              </div>
-
-              <div className="flex-1 min-w-0 space-y-2.5 text-center md:text-left">
-                <div className="flex flex-wrap items-center justify-center md:justify-between gap-2">
-                  <span className="inline-flex items-center gap-1 bg-pink-600 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full">
-                    <Heart className="w-3 h-3 fill-white" />
-                    Amma Asking What You Want
-                  </span>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleAmmaAskAndListen}
-                      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                        isListeningRequest
-                          ? "bg-rose-600 text-white animate-pulse"
-                          : "bg-pink-600 hover:bg-pink-700 text-white"
-                      }`}
-                    >
-                      {isListeningRequest ? (
-                        <>
-                          <MicOff className="w-3.5 h-3.5" />
-                          <span>Listening to You…</span>
-                        </>
-                      ) : (
-                        <>
-                          <Mic className="w-3.5 h-3.5" />
-                          <span>Ask Amma & Speak</span>
-                        </>
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        createAndOpenStory({
-                          targetCategory:
-                            category === "All" ? "Chinna Kathalu" : category,
-                          topicText: requestedTopic.trim(),
-                        })
-                      }
-                      disabled={isGenerating}
-                      className="inline-flex items-center gap-1.5 bg-white hover:bg-pink-100 text-pink-700 border border-pink-200 px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer"
-                    >
-                      {isGenerating ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <RefreshCw className="w-3.5 h-3.5" />
-                      )}
-                      <span>Tell a Story Now</span>
-                    </button>
-                  </div>
-                </div>
-
-                <p className="text-xs sm:text-sm font-semibold text-pink-950 leading-relaxed">
-                  “{askQuestionText}”
-                </p>
-
-                <form
-                  onSubmit={handleTopicSubmit}
-                  className="flex flex-col sm:flex-row gap-2 pt-1"
-                >
-                  <input
-                    type="text"
-                    value={requestedTopic}
-                    onChange={(e) => setRequestedTopic(e.target.value)}
-                    placeholder="Speak or type which story you want (e.g., Chinna Kathalu, Savitribai, Moral story)"
-                    className="flex-1 px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-pink-200 bg-white focus:outline-none focus:border-pink-500 text-pink-950"
-                  />
-                  <button
-                    type="submit"
-                    disabled={isGenerating}
-                    className="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-semibold transition cursor-pointer shrink-0"
-                  >
-                    Play Story
-                  </button>
-                </form>
-              </div>
-            </div>
+      <main className="max-w-4xl mx-auto px-4 pt-5 space-y-6">
+        {/* Category pills + New Story action */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
+            {CATEGORIES.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setSelectedCategory(cat.id)}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
+                  selectedCategory === cat.id
+                    ? "bg-pink-600 text-white border-pink-600"
+                    : "bg-white text-pink-800 border-pink-200 hover:bg-pink-50"
+                }`}
+              >
+                {cat.emoji} {cat.id}
+              </button>
+            ))}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-1.5 text-pink-600 text-xs font-bold uppercase">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Motherhood Warmth & Baby Bonding</span>
-              </div>
-              <h2 className="text-base sm:text-lg font-bold text-pink-950 mt-0.5">
-                Choose a Category & Listen with Your Baby
-              </h2>
-            </div>
+          <button
+            type="button"
+            onClick={handleGenerateNewStory}
+            disabled={isGenerating}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-pink-600 hover:bg-pink-700 disabled:opacity-70 text-white shadow-sm transition cursor-pointer"
+          >
+            {isGenerating ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Sparkles className="w-4 h-4" />
+            )}
+            <span>{isGenerating ? "Amma is thinking…" : "Tell me a new story"}</span>
+          </button>
+        </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              {CATEGORIES.map((c) => (
+        {statusNote && (
+          <p className="text-xs text-pink-700 bg-pink-50 border border-pink-200 rounded-xl px-3 py-2">
+            {statusNote}
+          </p>
+        )}
+
+        {/* Daily featured story */}
+        {dailyStory && (
+          <section className="bg-white rounded-3xl border border-pink-200 shadow-sm p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="space-y-1.5 min-w-0">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-pink-700 bg-pink-50 border border-pink-200 px-2.5 py-0.5 rounded-full">
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>Today's Story • {dailyStory.category}</span>
+              </div>
+              <h2 className="text-base sm:text-lg font-bold text-pink-950">
+                {dailyStory.title}
+              </h2>
+              <p className="text-xs sm:text-sm text-pink-700">
+                {dailyStory.summary}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleOpenStory(dailyStory, true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-pink-600 hover:bg-pink-700 text-white shrink-0 transition cursor-pointer"
+            >
+              <Volume2 className="w-4 h-4" />
+              <span>Listen with Baby</span>
+            </button>
+          </section>
+        )}
+
+        {/* Generated stories for current language & category */}
+        {visibleSavedStories.length > 0 && (
+          <section className="space-y-3">
+            <h2 className="text-sm font-bold text-pink-900">
+              Recent Stories by Amma
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {visibleSavedStories.map((story) => (
                 <button
-                  key={c.id}
+                  key={story.id}
                   type="button"
-                  onClick={() => {
-                    stopAll();
-                    setCategory(c.id);
-                  }}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
-                    category === c.id
-                      ? "bg-pink-600 text-white border-pink-600"
-                      : "bg-pink-50/70 text-pink-900 border-pink-200 hover:bg-pink-100"
-                  }`}
+                  onClick={() => handleOpenStory(story, true)}
+                  className="text-left bg-white hover:bg-pink-50/70 rounded-2xl border border-pink-200 p-4 transition cursor-pointer space-y-1"
                 >
-                  {c.emoji} {c.id}
+                  <div className="text-[11px] font-semibold text-pink-600">
+                    {CATEGORY_EMOJI[story.category]} {story.category}
+                  </div>
+                  <div className="text-sm font-bold text-pink-950">
+                    {story.title}
+                  </div>
+                  <p className="text-xs text-pink-700 line-clamp-2">
+                    {story.summary}
+                  </p>
                 </button>
               ))}
             </div>
-          </div>
+          </section>
+        )}
 
-          {notice && (
-            <p className="text-xs text-pink-800 bg-pink-50 border border-pink-200 rounded-xl px-3.5 py-2">
-              {notice}
-            </p>
-          )}
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {stories.map((story) => {
-              const playing = isSpeaking && openStoryId === story.id;
-
-              return (
-                <motion.div
-                  key={story.id}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="p-4 rounded-2xl border bg-pink-50/50 border-pink-100 flex flex-col justify-between gap-4 transition"
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
-                      <span className="text-[11px] font-bold text-pink-700 bg-white px-2.5 py-0.5 rounded-full border border-pink-200">
-                        {CATEGORY_EMOJI[story.category] || "🌸"} {story.category}
-                      </span>
-                      <span className="text-[11px] font-bold text-rose-600 bg-white px-2.5 py-0.5 rounded-full border border-pink-200">
-                        {story.isDaily ? "Today • " : ""}
-                        {story.languageLabel}
-                      </span>
-                    </div>
-                    <h3 className="text-sm font-bold text-pink-950">
-                      {story.title}
-                    </h3>
-                    <p className="text-xs text-pink-800/80 mt-1.5 leading-relaxed">
-                      {story.summary}
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => openAndPlay(story)}
-                    className={`w-full py-2.5 px-3.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer ${
-                      playing
-                        ? "bg-rose-600 text-white"
-                        : "bg-white hover:bg-pink-600 text-pink-700 hover:text-white border border-pink-200"
-                    }`}
-                  >
-                    {playing ? (
-                      <>
-                        <VolumeX className="w-3.5 h-3.5" />
-                        <span>Listening with Baby</span>
-                      </>
-                    ) : (
-                      <>
-                        <Volume2 className="w-3.5 h-3.5" />
-                        <span>Play Voice Story</span>
-                      </>
-                    )}
-                  </button>
-                </motion.div>
-              );
-            })}
+        {/* Story bank */}
+        <section className="space-y-3">
+          <h2 className="text-sm font-bold text-pink-900">
+            Stories Collection
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {visibleBankStories.map((story) => (
+              <button
+                key={story.id}
+                type="button"
+                onClick={() => handleOpenStory(story, true)}
+                className="text-left bg-white hover:bg-pink-50/70 rounded-2xl border border-pink-200 p-4 transition cursor-pointer space-y-1"
+              >
+                <div className="text-[11px] font-semibold text-pink-600">
+                  {CATEGORY_EMOJI[story.category]} {story.category}
+                </div>
+                <div className="text-sm font-bold text-pink-950">
+                  {story.title}
+                </div>
+                <p className="text-xs text-pink-700 line-clamp-2">
+                  {story.summary}
+                </p>
+              </button>
+            ))}
           </div>
         </section>
-      </div>
+      </main>
 
       <AnimatePresence>
-        {openStory && (
+        {activeStory && (
           <StoryScene
-            story={openStory}
+            story={activeStory}
             motherName={motherName}
             isSpeaking={isSpeaking}
             isGenerating={isGenerating}
             activeSentence={activeSentence}
-            onTogglePlay={() =>
-              isSpeaking ? stopAll() : speakStory(openStory)
-            }
-            onNext={handleNext}
-            onClose={handleClose}
+            onTogglePlay={handleTogglePlay}
+            onNext={handleGenerateNewStory}
+            onClose={handleCloseScene}
           />
         )}
       </AnimatePresence>

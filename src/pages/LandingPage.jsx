@@ -400,12 +400,7 @@ export default function LandingPage() {
               <RotateCcw className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">2s Intro</span>
             </button>
-            <Link
-              to="/stories"
-              className="px-3.5 py-2 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-800 border border-pink-200 transition"
-            >
-              Voice Stories
-            </Link>
+           
             <Link
               to="/login"
               className="px-3.5 py-2 rounded-xl text-pink-800 hover:bg-pink-50 transition"
@@ -455,13 +450,7 @@ export default function LandingPage() {
                 <ArrowRight className="w-4 h-4" />
               </Link>
 
-              <Link
-                to="/stories"
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-white hover:bg-pink-50 text-pink-800 text-sm font-bold border border-pink-200 transition"
-              >
-                <BookOpen className="w-4 h-4 text-pink-600" />
-                <span>Listen to Amamma</span>
-              </Link>
+            
             </div>
 
             <div className="grid grid-cols-2 gap-3 pt-2 text-left">
