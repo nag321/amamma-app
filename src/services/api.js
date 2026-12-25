@@ -473,3 +473,48 @@ export async function deleteVitalLogDynamic(motherPhone, vitalId) {
   writeJsonStore(LOCAL_VITALS_KEY, store);
   return { deleted: true, id: vitalId };
 }
+
+
+
+// yoga api
+
+
+const API_BASE_URL =
+  import.meta.env.VITE_API_URL ||
+  "https://amma-worker.amamma.workers.dev";
+
+async function request(endpoint, options = {}) {
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(data.error || `API error: ${response.status}`);
+  }
+
+  return data;
+}
+
+export const getProfile = (phone) =>
+  request(`/api/profile?phone=${encodeURIComponent(phone)}`);
+
+export const saveProfile = (profile) =>
+  request("/api/profile", {
+    method: "PUT",
+    body: JSON.stringify(profile),
+  });
+
+export const getYogaSessions = (phone) =>
+  request(`/api/yoga?phone=${encodeURIComponent(phone)}`);
+
+export const saveYogaSession = (session) =>
+  request("/api/yoga/sessions", {
+    method: "POST",
+    body: JSON.stringify(session),
+  });

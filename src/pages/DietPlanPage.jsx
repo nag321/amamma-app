@@ -40,6 +40,302 @@ import {
 
 const DIET_STORAGE_KEY = "amma_dynamic_diet_logs";
 
+/* ------------------------------------------------------------------ */
+/* BREAKFAST IMAGE CATALOG                                             */
+/* Copy the folder "breakfast" into:  public/images/breakfast/         */
+/* ------------------------------------------------------------------ */
+const BREAKFAST_IMG_BASE = "/images/breakfast";
+
+const BREAKFAST_ITEMS = [
+  {
+    id: "idli",
+    label: "Idli",
+    image: `${BREAKFAST_IMG_BASE}/idli.jpg`,
+    calories: 240,
+    protein: 8,
+    keywords: ["idli", "idly", "iddli", "iddly", "ఇడ్లీ", "ఇడ్లి", "इडली"],
+  },
+  {
+    id: "dosa",
+    label: "Dosa",
+    image: `${BREAKFAST_IMG_BASE}/dosa.jpg`,
+    calories: 320,
+    protein: 7,
+    keywords: ["dosa", "dosai", "dhosa", "దోశ", "దోసె", "डोसा"],
+  },
+  {
+    id: "upma",
+    label: "Upma",
+    image: `${BREAKFAST_IMG_BASE}/upma.jpg`,
+    calories: 250,
+    protein: 6,
+    keywords: ["upma", "uppuma", "ఉప్మా", "उपमा"],
+  },
+  {
+    id: "pongal",
+    label: "Pongal",
+    image: `${BREAKFAST_IMG_BASE}/pongal.jpg`,
+    calories: 300,
+    protein: 8,
+    keywords: ["pongal", "ven pongal", "పొంగల్", "పొంగలి", "पोंगल"],
+  },
+  {
+    id: "poha",
+    label: "Poha",
+    image: `${BREAKFAST_IMG_BASE}/poha.jpg`,
+    calories: 260,
+    protein: 7,
+    keywords: ["poha", "pohe", "atukulu", "అటుకులు", "పోహా", "पोहा"],
+  },
+  {
+    id: "oats",
+    label: "Oats with Milk & Fruits",
+    image: `${BREAKFAST_IMG_BASE}/oats.jpg`,
+    calories: 280,
+    protein: 10,
+    keywords: ["oats", "oat", "oatmeal", "ఓట్స్", "ओट्स"],
+  },
+  {
+    id: "cornflakes",
+    label: "Cornflakes with Milk & Fruits",
+    image: `${BREAKFAST_IMG_BASE}/cornflakes.jpg`,
+    calories: 260,
+    protein: 7,
+    keywords: ["cornflakes", "corn flakes", "cornflake", "కార్న్ ఫ్లేక్స్", "कॉर्नफ्लेक्स", "कॉर्न फ्लेक्स"],
+  },
+  {
+    id: "wheat-dalia",
+    label: "Wheat Dalia with Milk",
+    image: `${BREAKFAST_IMG_BASE}/wheat-dalia.jpg`,
+    calories: 250,
+    protein: 9,
+    keywords: ["wheat dalia", "dalia", "daliya", "broken wheat", "గోధుమ రవ్వ", "दलिया"],
+  },
+  {
+    id: "oats-upma",
+    label: "Oats Upma",
+    image: `${BREAKFAST_IMG_BASE}/oats-upma.jpg`,
+    calories: 240,
+    protein: 8,
+    keywords: ["oats upma", "ఓట్స్ ఉప్మా", "ओट्स उपमा"],
+  },
+  {
+    id: "ragi-porridge",
+    label: "Ragi Porridge",
+    image: `${BREAKFAST_IMG_BASE}/ragi-porridge.jpg`,
+    calories: 220,
+    protein: 7,
+    keywords: ["ragi", "ragi porridge", "ragi malt", "ragi java", "malt", "రాగి", "రాగి జావ", "रागी", "रागी दलिया"],
+  },
+  {
+    id: "sprouted-moong-salad",
+    label: "Sprouted Moong Salad",
+    image: `${BREAKFAST_IMG_BASE}/sprouted-moong-salad.jpg`,
+    calories: 180,
+    protein: 11,
+    keywords: ["sprouted moong", "sprouts", "sprout", "moong salad", "మొలకలు", "అంకురించిన", "अंकुरित", "स्प्राउट्स"],
+  },
+  {
+    id: "fresh-fruits",
+    label: "Fresh Fruits",
+    image: `${BREAKFAST_IMG_BASE}/fresh-fruits.jpg`,
+    calories: 150,
+    protein: 2,
+    keywords: ["fresh fruit", "fruits", "fruit", "banana", "apple", "pomegranate", "అరటి", "ఆపిల్", "దానిమ్మ", "పండ్లు", "केला", "सेब", "अनार", "फल"],
+  },
+  {
+    id: "boiled-eggs",
+    label: "Boiled Eggs",
+    image: `${BREAKFAST_IMG_BASE}/boiled-eggs.jpg`,
+    calories: 160,
+    protein: 13,
+    keywords: ["boiled egg", "egg", "eggs", "omelette", "గుడ్డు", "గుడ్లు", "उबला अंडा", "अंडा", "अंडे"],
+  },
+  {
+    id: "paneer-sandwich",
+    label: "Paneer Sandwich",
+    image: `${BREAKFAST_IMG_BASE}/paneer-sandwich.jpg`,
+    calories: 330,
+    protein: 14,
+    keywords: ["paneer sandwich", "sandwich", "శాండ్‌విచ్", "సాండ్విచ్", "सैंडविच", "पनीर सैंडविच"],
+  },
+  {
+    id: "vegetable-paratha",
+    label: "Vegetable Paratha with Curd",
+    image: `${BREAKFAST_IMG_BASE}/vegetable-paratha.jpg`,
+    calories: 330,
+    protein: 9,
+    keywords: ["paratha", "parota", "parantha", "పరాఠా", "పరోటా", "पराठा", "परांठा"],
+  },
+  {
+    id: "pesarattu",
+    label: "Pesarattu",
+    image: `${BREAKFAST_IMG_BASE}/pesarattu.jpg`,
+    calories: 230,
+    protein: 10,
+    keywords: ["pesarattu", "pesarett", "pesarattu", "పెసరట్టు", "पेसरट्टू", "पेसरट्टु"],
+  },
+  {
+    id: "rava-idli",
+    label: "Rava Idli",
+    image: `${BREAKFAST_IMG_BASE}/rava-idli.jpg`,
+    calories: 230,
+    protein: 6,
+    keywords: ["rava idli", "rava idly", "suji idli", "రవ్వ ఇడ్లీ", "रवा इडली"],
+  },
+  {
+    id: "moong-dal-chilla",
+    label: "Moong Dal Chilla",
+    image: `${BREAKFAST_IMG_BASE}/moong-dal-chilla.jpg`,
+    calories: 210,
+    protein: 11,
+    keywords: ["moong dal chilla", "moong chilla", "moong dal cheela", "మూంగ్ దాల్ చిల్లా", "मूंग दाल चीला", "मूंग चीला"],
+  },
+  {
+    id: "besan-chilla",
+    label: "Besan Chilla",
+    image: `${BREAKFAST_IMG_BASE}/besan-chilla.jpg`,
+    calories: 220,
+    protein: 10,
+    keywords: ["besan chilla", "besan cheela", "chilla", "cheela", "చిల్లా", "बेसन चीला", "चीला"],
+  },
+  {
+    id: "boiled-sweet-potato",
+    label: "Boiled Sweet Potato",
+    image: `${BREAKFAST_IMG_BASE}/boiled-sweet-potato.jpg`,
+    calories: 130,
+    protein: 2,
+    keywords: ["sweet potato", "sweet potatoes", "చిలగడదుంప", "శకరకంద", "शकरकंद"],
+  },
+];
+
+// Spoken fallbacks: "sambar" or "chutney" alone means the person probably ate idli.
+const BREAKFAST_FALLBACKS = [
+  { id: "idli", keywords: ["sambar", "sambhar", "chutney", "chatni", "cutney", "సాంబార్", "చట్నీ", "सांभर", "चटनी"] },
+];
+
+// Meal photo galleries. Add the matching image files under public/images/{lunch,snacks,dinner}.
+const LUNCH_ITEMS = [
+  { id: "dal-rice", label: "Dal Rice", image: "/images/lunch/dal-rice.jpg", keywords: ["dal rice", "rice dal", "పప్పు అన్నం", "दाल चावल"] },
+  { id: "curd-rice", label: "Curd Rice", image: "/images/lunch/curd-rice.jpg", keywords: ["curd rice", "yogurt rice", "దద్దోజనం", "दही चावल"] },
+  { id: "chapati-curry", label: "Chapati with Curry", image: "/images/lunch/chapati-curry.jpg", keywords: ["chapati", "roti", "చపాతీ", "रोटी"] },
+  { id: "vegetable-rice", label: "Vegetable Rice", image: "/images/lunch/vegetable-rice.jpg", keywords: ["vegetable rice", "veg rice", "కూరగాయల అన్నం"] },
+  { id: "sambar-rice", label: "Sambar Rice", image: "/images/lunch/sambar-rice.jpg", keywords: ["sambar rice", "sambhar rice", "సాంబార్ రైస్"] },
+  { id: "lemon-rice", label: "Lemon Rice", image: "/images/lunch/lemon-rice.jpg", keywords: ["lemon rice", "నిమ్మకాయ అన్నం"] },
+  { id: "khichdi", label: "Vegetable Khichdi", image: "/images/lunch/khichdi.jpg", keywords: ["khichdi", "kichdi", "ఖిచిడి", "खिचड़ी"] },
+  { id: "paneer-rice", label: "Paneer Rice", image: "/images/lunch/paneer-rice.jpg", keywords: ["paneer rice", "పనీర్ రైస్"] },
+];
+
+const SNACK_ITEMS = [
+  { id: "fruit-salad", label: "Fresh Fruit Salad", image: "/images/snacks/fruit-salad.jpg", keywords: ["fruit salad", "fresh fruits", "fruits", "పండ్లు", "फल"] },
+  { id: "boiled-chana", label: "Boiled Chana", image: "/images/snacks/boiled-chana.jpg", keywords: ["boiled chana", "chana", "chickpeas", "శనగలు", "चना"] },
+  { id: "nuts", label: "Mixed Nuts", image: "/images/snacks/nuts.jpg", keywords: ["mixed nuts", "nuts", "almonds", "badam", "బాదం", "बादाम"] },
+  { id: "sprouts", label: "Sprouts Salad", image: "/images/snacks/sprouts.jpg", keywords: ["sprouts salad", "sprouts", "మొలకలు", "अंकुरित"] },
+  { id: "corn", label: "Boiled Sweet Corn", image: "/images/snacks/corn.jpg", keywords: ["sweet corn", "corn", "మొక్కజొన్న", "मक्का"] },
+  { id: "sweet-potato", label: "Boiled Sweet Potato", image: "/images/snacks/sweet-potato.jpg", keywords: ["sweet potato", "చిలగడదుంప", "शकरकंद"] },
+  { id: "milk-fruits", label: "Milk and Fruits", image: "/images/snacks/milk-fruits.jpg", keywords: ["milk and fruits", "milk", "పాలు", "दूध"] },
+  { id: "paneer", label: "Paneer Cubes", image: "/images/snacks/paneer.jpg", keywords: ["paneer cubes", "paneer", "పనీర్", "पनीर"] },
+];
+
+const DINNER_ITEMS = [
+  { id: "chapati-dal", label: "Chapati with Dal", image: "/images/dinner/chapati-dal.jpg", keywords: ["chapati dal", "dal roti", "roti dal", "చపాతీ పప్పు"] },
+  { id: "vegetable-khichdi", label: "Vegetable Khichdi", image: "/images/dinner/vegetable-khichdi.jpg", keywords: ["vegetable khichdi", "khichdi", "kichdi", "ఖిచిడి", "खिचड़ी"] },
+  { id: "dosa-sambar", label: "Dosa with Sambar", image: "/images/dinner/dosa-sambar.jpg", keywords: ["dosa sambar", "దోశ సాంబార్", "डोसा सांभर"] },
+  { id: "idli-sambar", label: "Idli with Sambar", image: "/images/dinner/idli-sambar.jpg", keywords: ["idli sambar", "idly sambar", "ఇడ్లీ సాంబార్", "इडली सांभर"] },
+  { id: "dal-roti", label: "Dal with Roti", image: "/images/dinner/dal-roti.jpg", keywords: ["dal with roti", "dal roti", "దాల్ రోటీ"] },
+  { id: "vegetable-soup", label: "Vegetable Soup", image: "/images/dinner/vegetable-soup.jpg", keywords: ["vegetable soup", "veg soup", "కూరగాయల సూప్"] },
+  { id: "rice-curd", label: "Rice with Curd", image: "/images/dinner/rice-curd.jpg", keywords: ["rice with curd", "rice curd", "దહીં అన్నం"] },
+  { id: "paneer-curry", label: "Paneer Curry", image: "/images/dinner/paneer-curry.jpg", keywords: ["paneer curry", "పనీర్ కర్రీ", "पनीर करी"] },
+];
+
+const MEAL_GALLERIES = {
+  Breakfast: BREAKFAST_ITEMS,
+  Lunch: LUNCH_ITEMS,
+  Snacks: SNACK_ITEMS,
+  Dinner: DINNER_ITEMS,
+};
+
+function findMealGalleryItem(slot, mealText) {
+  const text = String(mealText || "").toLowerCase().trim();
+  if (!text) return null;
+  if (slot === "Breakfast") return findBreakfastItem(text);
+  const items = MEAL_GALLERIES[slot] || [];
+  const matches = [];
+  items.forEach((item) => {
+    item.keywords.forEach((keyword) => {
+      const index = text.indexOf(keyword.toLowerCase());
+      if (index >= 0) matches.push({ item, index, length: keyword.length });
+    });
+  });
+  matches.sort((a, b) => a.index - b.index || b.length - a.length);
+  return matches[0]?.item || null;
+}
+
+function isLatin(str) {
+  return /^[\x00-\x7F]+$/.test(str);
+}
+
+function findKeywordMatches(text, keywords) {
+  const matches = [];
+  keywords.forEach((kw) => {
+    const keyword = kw.toLowerCase();
+    let index = -1;
+    if (isLatin(keyword)) {
+      const safe = keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const found = new RegExp(`\\b${safe}`, "i").exec(text);
+      index = found ? found.index : -1;
+    } else {
+      index = text.indexOf(keyword);
+    }
+    if (index >= 0) matches.push({ index, length: keyword.length });
+  });
+  return matches;
+}
+
+/**
+ * Find the breakfast item the mother spoke/typed.
+ * - "rava idli" wins over "idli"
+ * - "oats upma" wins over "oats" and "upma"
+ * - if she says several foods, the first one she mentions is used
+ */
+function findBreakfastItem(mealText) {
+  const text = String(mealText || "").toLowerCase().trim();
+  if (!text) return null;
+
+  const candidates = [];
+  BREAKFAST_ITEMS.forEach((item) => {
+    findKeywordMatches(text, item.keywords).forEach((m) =>
+      candidates.push({ item, index: m.index, end: m.index + m.length, length: m.length })
+    );
+  });
+
+  if (candidates.length) {
+    // drop matches that sit completely inside a longer match of another item
+    const filtered = candidates.filter(
+      (c) =>
+        !candidates.some(
+          (o) =>
+            o.item.id !== c.item.id &&
+            o.length > c.length &&
+            o.index <= c.index &&
+            o.end >= c.end
+        )
+    );
+    const pool = filtered.length ? filtered : candidates;
+    pool.sort((a, b) => a.index - b.index || b.length - a.length);
+    return pool[0].item;
+  }
+
+  for (const fb of BREAKFAST_FALLBACKS) {
+    if (findKeywordMatches(text, fb.keywords).length) {
+      return BREAKFAST_ITEMS.find((i) => i.id === fb.id) || null;
+    }
+  }
+  return null;
+}
+
+/* ------------------------------------------------------------------ */
+
 const FOOD_NUTRITION_CATALOG = [
   { keywords: ["idli", "sambar", "ఇడ్లీ", "इडली"], calories: 240, protein: 8 },
   { keywords: ["ragi", "malt", "రాగి", "रागी"], calories: 220, protein: 7 },
@@ -71,6 +367,12 @@ function estimateNutritionFromName(mealName, slot) {
   const normalized = String(mealName || "").toLowerCase().trim();
   if (!normalized) {
     return SLOT_DEFAULTS[slot] || { calories: 250, protein: 8 };
+  }
+
+  // Breakfast photos carry their own nutrition values
+  if (slot === "Breakfast") {
+    const bf = findBreakfastItem(normalized);
+    if (bf) return { calories: bf.calories, protein: bf.protein };
   }
 
   for (const item of FOOD_NUTRITION_CATALOG) {
@@ -133,6 +435,16 @@ function stripSlotWordsFromMealText(spokenText) {
     .trim();
 }
 
+// "today I ate idly sambar" -> "idly sambar"
+function cleanSpokenFood(text) {
+  const cleaned = String(text || "")
+    .replace(/\b(today|this morning|i'm|i|ate|had|eat|eating|am|have|having|taking|took|was|just)\b/gi, " ")
+    .replace(/[.,!?]/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return cleaned || String(text || "").trim();
+}
+
 const TRIMESTER_TARGETS = {
   "First Trimester": { dailyCalories: 1900, proteinGoal: 65 },
   "Second Trimester": { dailyCalories: 2250, proteinGoal: 75 },
@@ -147,6 +459,9 @@ const SPEECH_LOCALE_MAP = {
 
 const MEALS_PER_PAGE = 4;
 const VOICE_LIMIT_SECONDS = 300; // 5 minutes talk time
+
+// Voice auto-save delay after a supported gallery food is recognized.
+const AUTO_SAVE_DELAY_MS = 2500;
 
 function formatCountdown(totalSeconds) {
   const safe = Math.max(0, Number(totalSeconds) || 0);
@@ -172,110 +487,47 @@ function AmmaMealGuide({ isSpeaking, lang = "en", typedFood = "", slot = "Breakf
       : `Sweet dear, what food are you taking for ${slot} today? Tell me what you ate, and say upload photo or save meal whenever you're ready.`;
 
   return (
-    <div className="bg-gradient-to-r from-pink-50 via-rose-50/80 to-pink-50 border border-pink-200 rounded-2xl p-4 mb-4 flex flex-col sm:flex-row items-center gap-4">
-      <motion.svg
-        viewBox="0 0 140 130"
-        className="w-24 h-22 sm:w-28 sm:h-26 shrink-0"
-        animate={isSpeaking ? { y: [0, -3, 0] } : { y: [0, -1.5, 0] }}
-        transition={{ duration: isSpeaking ? 1.1 : 2.2, repeat: Infinity, ease: "easeInOut" }}
-      >
-        <circle cx="70" cy="66" r="50" fill="#fce7f3" />
+   <div className="bg-gradient-to-r from-pink-50 via-rose-50/80 to-pink-50 border border-pink-200 rounded-2xl p-4 mb-4 flex flex-col sm:flex-row items-center gap-4">
+  <img
+    src="/images/home/food.jpeg"
+    alt="Grandmother feeding her pregnant granddaughter"
+    className={`w-full sm:w-64 aspect-[3/2] object-cover rounded-2xl shrink-0 transition ${
+      isSpeaking ? "ring-4 ring-pink-400 shadow-xl" : "shadow-md"
+    }`}
+  />
 
-        {isSpeaking && (
-          <>
-            <motion.path
-              d="M110 46 Q120 62 110 78"
-              stroke="#ec4899"
-              strokeWidth="3"
-              fill="none"
-              strokeLinecap="round"
-              animate={{ opacity: [0.25, 1, 0.25] }}
-              transition={{ duration: 1.1, repeat: Infinity }}
-            />
-            <motion.path
-              d="M118 38 Q131 62 118 86"
-              stroke="#f43f5e"
-              strokeWidth="3"
-              fill="none"
-              strokeLinecap="round"
-              animate={{ opacity: [0.15, 0.9, 0.15] }}
-              transition={{ duration: 1.1, repeat: Infinity, delay: 0.2 }}
-            />
-          </>
+  <div className="flex-1 min-w-0 space-y-1.5 text-center sm:text-left">
+    <div className="flex flex-wrap items-center justify-center sm:justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="inline-flex items-center gap-1 bg-pink-600 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full">
+          <Heart className="w-3 h-3 fill-white" />
+          Amma Asking
+        </span>
+        <span className="text-xs font-bold text-pink-700 bg-white border border-pink-200 px-2.5 py-0.5 rounded-full">
+          Meal: {slot}
+        </span>
+        {cleanFood && (
+          <span className="text-xs font-bold text-pink-800 bg-white border border-pink-200 px-2.5 py-0.5 rounded-full">
+            Typed: {cleanFood}
+          </span>
         )}
-
-        <circle cx="66" cy="44" r="19" fill="#fed7aa" />
-        <path
-          d="M47 41 C47 20, 85 20, 85 41 C79 31, 53 31, 47 41 Z"
-          fill="#4a1d1f"
-        />
-        <circle cx="84" cy="36" r="6" fill="#4a1d1f" />
-
-        <circle cx="60" cy="44" r="2.2" fill="#31102f" />
-        <circle cx="72" cy="44" r="2.2" fill="#31102f" />
-        <circle cx="56" cy="50" r="2.6" fill="#fda4af" opacity="0.7" />
-        <circle cx="76" cy="50" r="2.6" fill="#fda4af" opacity="0.7" />
-
-        <motion.ellipse
-          cx="66"
-          cy="54"
-          rx="4.8"
-          ry={isSpeaking ? 4.2 : 1.8}
-          fill="#be123c"
-          animate={
-            isSpeaking
-              ? { ry: [1.5, 4.4, 2.0, 3.8, 1.5] }
-              : { ry: 1.8 }
-          }
-          transition={{ duration: 0.55, repeat: isSpeaking ? Infinity : 0 }}
-        />
-
-        <path d="M47 66 L85 66 L93 114 L39 114 Z" fill="#ec4899" />
-        <path d="M47 66 L89 106" stroke="#fbcfe8" strokeWidth="6" strokeLinecap="round" opacity="0.65" />
-
-        <motion.path
-          d="M47 76 L26 90"
-          stroke="#fed7aa"
-          strokeWidth="7.5"
-          strokeLinecap="round"
-          animate={isSpeaking ? { rotate: [-4, 6, -4] } : { rotate: 0 }}
-          transition={{ duration: 1.5, repeat: isSpeaking ? Infinity : 0 }}
-          style={{ transformOrigin: "47px 76px" }}
-        />
-      </motion.svg>
-
-      <div className="flex-1 min-w-0 space-y-1.5 text-center sm:text-left">
-        <div className="flex flex-wrap items-center justify-center sm:justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 bg-pink-600 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full">
-              <Heart className="w-3 h-3 fill-white" />
-              Amma Asking
-            </span>
-            <span className="text-xs font-bold text-pink-700 bg-white border border-pink-200 px-2.5 py-0.5 rounded-full">
-              Meal: {slot}
-            </span>
-            {cleanFood && (
-              <span className="text-xs font-bold text-pink-800 bg-white border border-pink-200 px-2.5 py-0.5 rounded-full">
-                Typed: {cleanFood}
-              </span>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={onAskFood}
-            className="inline-flex items-center gap-1 bg-white hover:bg-pink-100 text-pink-700 border border-pink-200 px-2.5 py-1 rounded-xl text-[11px] font-semibold transition cursor-pointer"
-          >
-            <Volume2 className="w-3 h-3" />
-            <span>Ask Food</span>
-          </button>
-        </div>
-
-        <p className="text-xs sm:text-sm font-medium text-pink-950 leading-relaxed">
-          “{questionLine}”
-        </p>
       </div>
+
+      <button
+        type="button"
+        onClick={onAskFood}
+        className="inline-flex items-center gap-1 bg-white hover:bg-pink-100 text-pink-700 border border-pink-200 px-2.5 py-1 rounded-xl text-[11px] font-semibold transition cursor-pointer"
+      >
+        <Volume2 className="w-3 h-3" />
+        <span>Ask Food</span>
+      </button>
     </div>
+
+    <p className="text-xs sm:text-sm font-medium text-pink-950 leading-relaxed">
+      “{questionLine}”
+    </p>
+  </div>
+</div>
   );
 }
 
@@ -285,6 +537,7 @@ export default function DietPlanPage() {
   const [mealName, setMealName] = useState("");
   const [mealSlot, setMealSlot] = useState("Breakfast");
   const [photoDataUrl, setPhotoDataUrl] = useState("");
+  const [selectedGalleryImage, setSelectedGalleryImage] = useState("");
   const [waterGlasses, setWaterGlasses] = useState(6);
   const [formError, setFormError] = useState("");
   const [voiceFeedback, setVoiceFeedback] = useState("");
@@ -298,10 +551,14 @@ export default function DietPlanPage() {
   const photoInputRef = useRef(null);
   const voiceTimerRef = useRef(null);
   const listeningActiveRef = useRef(false);
+  const autoSaveTimerRef = useRef(null);
+  const voiceSaveLockRef = useRef(false);
+  const spawnSessionRef = useRef(null);
   const profileRef = useRef(null);
   const mealNameRef = useRef("");
   const mealSlotRef = useRef("Breakfast");
   const photoDataUrlRef = useRef("");
+  const selectedGalleryImageRef = useRef("");
   const waterGlassesRef = useRef(6);
   const activePhone = localStorage.getItem("amma_active_phone") || "default";
 
@@ -356,8 +613,16 @@ export default function DietPlanPage() {
     [activePhone]
   );
 
+  const clearAutoSaveTimer = useCallback(() => {
+    if (autoSaveTimerRef.current) {
+      clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+  }, []);
+
   const stopVoiceCapture = useCallback(() => {
     listeningActiveRef.current = false;
+    clearAutoSaveTimer();
     if (voiceTimerRef.current) {
       clearInterval(voiceTimerRef.current);
       voiceTimerRef.current = null;
@@ -373,6 +638,28 @@ export default function DietPlanPage() {
     }
     setIsListening(false);
     setSecondsLeft(VOICE_LIMIT_SECONDS);
+  }, [clearAutoSaveTimer]);
+
+  // Restart the mic session (keeps listening) so old words are not re-read after an auto-save.
+  const restartRecognitionSession = useCallback(() => {
+    const old = recognitionRef.current;
+    if (old) {
+      try {
+        old.onend = null;
+        old.onresult = null;
+        old.onerror = null;
+        old.stop();
+      } catch {
+        // Ignore stop errors
+      }
+      recognitionRef.current = null;
+    }
+    setTimeout(() => {
+      if (listeningActiveRef.current && spawnSessionRef.current) {
+        voiceSaveLockRef.current = false;
+        spawnSessionRef.current();
+      }
+    }, 300);
   }, []);
 
   useEffect(() => {
@@ -394,6 +681,12 @@ export default function DietPlanPage() {
 
   const autoPreview = useMemo(
     () => estimateNutritionFromName(mealName, mealSlot),
+    [mealName, mealSlot]
+  );
+
+  // Matching gallery photo for the currently selected meal slot.
+  const autoMealItem = useMemo(
+    () => findMealGalleryItem(mealSlot, mealName),
     [mealName, mealSlot]
   );
 
@@ -424,6 +717,14 @@ export default function DietPlanPage() {
 
       setFormError("");
       const calc = estimateNutritionFromName(cleanName, slot);
+
+      // An uploaded photo wins; otherwise use the matching meal-slot gallery image.
+      const finalPhoto =
+        photo ||
+        selectedGalleryImageRef.current ||
+        findMealGalleryItem(slot, cleanName)?.image ||
+        "";
+
       setMeals((prevMeals) => {
         const next = [
           {
@@ -432,7 +733,7 @@ export default function DietPlanPage() {
             slot,
             calories: calc.calories,
             protein: calc.protein,
-            photoUrl: photo,
+            photoUrl: finalPhoto,
             loggedAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
           },
           ...prevMeals,
@@ -444,6 +745,8 @@ export default function DietPlanPage() {
       mealNameRef.current = "";
       setPhotoDataUrl("");
       photoDataUrlRef.current = "";
+      setSelectedGalleryImage("");
+      selectedGalleryImageRef.current = "";
       setMealPage(1);
       return true;
     },
@@ -473,6 +776,21 @@ export default function DietPlanPage() {
     attachPhotoFile(file);
   };
 
+  // Tap a gallery picture -> fills the meal name and selects its meal slot.
+  const handlePickMeal = (item, slot) => {
+    clearAutoSaveTimer();
+    setMealSlot(slot);
+    mealSlotRef.current = slot;
+    setMealName(item.label);
+    mealNameRef.current = item.label;
+    setPhotoDataUrl("");
+    photoDataUrlRef.current = "";
+    setSelectedGalleryImage(item.image);
+    selectedGalleryImageRef.current = item.image;
+    setFormError("");
+    setVoiceFeedback(`${item.label} selected for ${slot}. Tap Save Meal.`);
+  };
+
   const processSpokenCommand = useCallback(
     (transcriptText) => {
       const cleaned = String(transcriptText || "").trim();
@@ -494,10 +812,13 @@ export default function DietPlanPage() {
       }
 
       if (wantsUpload) {
-        const stripped = stripSlotWordsFromMealText(
-          cleaned
-            .replace(/\b(upload photo|upload image|add photo|attach photo|photo upload|image upload)\b/gi, "")
-            .replace(/ఫోటో అప్‌లోడ్|ఫోటో వేయి|ఫోటో చేర్చు|फ़ोटो अपलोड|फोटो अपलोड|फोटो जोड़ो/g, "")
+        clearAutoSaveTimer();
+        const stripped = cleanSpokenFood(
+          stripSlotWordsFromMealText(
+            cleaned
+              .replace(/\b(upload photo|upload image|add photo|attach photo|photo upload|image upload)\b/gi, "")
+              .replace(/ఫోటో అప్‌లోడ్|ఫోటో వేయి|ఫోటో చేర్చు|फ़ोटो अपलोड|फोटो अपलोड|फोटो जोड़ो/g, "")
+          )
         );
         if (stripped) {
           setMealName(stripped);
@@ -511,28 +832,65 @@ export default function DietPlanPage() {
       }
 
       if (wantsSave) {
-        const stripped = stripSlotWordsFromMealText(
-          cleaned
-            .replace(/\b(save meal|save it|save now|submit meal|record meal)\b/gi, "")
-            .replace(/సేవ్ చేయి|భోజనం సేవ్|मील सेव|खाना सेव|सेव करो/g, "")
+        if (voiceSaveLockRef.current) return;
+        clearAutoSaveTimer();
+        const stripped = cleanSpokenFood(
+          stripSlotWordsFromMealText(
+            cleaned
+              .replace(/\b(save meal|save it|save now|submit meal|record meal)\b/gi, "")
+              .replace(/సేవ్ చేయి|భోజనం సేవ్|मील सेव|खाना सेव|सेव करो/g, "")
+          )
         );
-        const candidateName = stripped || mealNameRef.current;
-        if (candidateName) {
-          stopVoiceCapture();
-          if (saveMealEntry(candidateName, mealSlotRef.current, photoDataUrlRef.current)) {
-            setVoiceFeedback(`Saved "${candidateName}" under ${mealSlotRef.current}!`);
-          }
-        } else {
+        const candidateName = stripped || mealNameRef.current.trim();
+        if (!candidateName) {
           setFormError("Tell me what food you ate first, then say 'save meal'.");
+          return;
+        }
+
+        // Lock before saving so repeated browser speech events cannot add the same meal twice.
+        voiceSaveLockRef.current = true;
+        const currentSlot = mealSlotRef.current;
+        const saved = saveMealEntry(candidateName, currentSlot, photoDataUrlRef.current);
+        if (saved) {
+          stopVoiceCapture();
+          setVoiceFeedback(`Saved "${candidateName}" under ${currentSlot}!`);
+        } else {
+          voiceSaveLockRef.current = false;
         }
         return;
       }
 
-      const foodOnly = stripSlotWordsFromMealText(cleaned) || cleaned;
+      // Plain food sentence. Only final speech results reach this function.
+      const foodOnly = cleanSpokenFood(stripSlotWordsFromMealText(cleaned)) || cleaned;
       setMealName(foodOnly);
       mealNameRef.current = foodOnly;
+
+      clearAutoSaveTimer();
+      const slotNow = mealSlotRef.current;
+      const matched = findMealGalleryItem(slotNow, foodOnly);
+
+      if (matched) {
+        setVoiceFeedback(`Picked "${matched.label}" photo for ${slotNow}. Saving automatically…`);
+        autoSaveTimerRef.current = setTimeout(() => {
+          autoSaveTimerRef.current = null;
+          if (voiceSaveLockRef.current) return;
+          const name = mealNameRef.current.trim();
+          const currentSlot = mealSlotRef.current;
+          if (!name) return;
+
+          // Set the lock synchronously before calling saveMealEntry.
+          voiceSaveLockRef.current = true;
+          const saved = saveMealEntry(name, currentSlot, photoDataUrlRef.current);
+          if (saved) {
+            setVoiceFeedback(`Saved "${name}" under ${currentSlot} with its photo. You can say your next meal.`);
+            restartRecognitionSession();
+          } else {
+            voiceSaveLockRef.current = false;
+          }
+        }, AUTO_SAVE_DELAY_MS);
+      }
     },
-    [saveMealEntry, stopVoiceCapture]
+    [saveMealEntry, stopVoiceCapture, clearAutoSaveTimer, restartRecognitionSession]
   );
 
   const spawnMealRecognitionSession = useCallback(() => {
@@ -549,13 +907,17 @@ export default function DietPlanPage() {
     recognition.maxAlternatives = 1;
 
     recognition.onresult = (event) => {
-      let combined = "";
-      for (let i = 0; i < event.results.length; i += 1) {
-        combined += `${event.results[i][0].transcript} `;
+      // Browsers may resend the full results list and interim hypotheses.
+      // Process only newly-added FINAL results, never interim/cumulative text.
+      const finalParts = [];
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const result = event.results[i];
+        const transcript = result?.[0]?.transcript?.trim();
+        if (result?.isFinal && transcript) finalParts.push(transcript);
       }
-      const cleaned = combined.trim();
-      if (cleaned) {
-        processSpokenCommand(cleaned);
+      const finalTranscript = finalParts.join(" ").trim();
+      if (finalTranscript && !voiceSaveLockRef.current) {
+        processSpokenCommand(finalTranscript);
       }
     };
 
@@ -584,6 +946,10 @@ export default function DietPlanPage() {
     }
   }, [processSpokenCommand, stopVoiceCapture]);
 
+  useEffect(() => {
+    spawnSessionRef.current = spawnMealRecognitionSession;
+  }, [spawnMealRecognitionSession]);
+
   // 5-Minute Speech Recognition for Meal Entry
   const handleStartVoiceRecognition = useCallback(() => {
     if (listeningActiveRef.current) {
@@ -608,11 +974,12 @@ export default function DietPlanPage() {
     }
 
     setFormError("");
+    voiceSaveLockRef.current = false;
     listeningActiveRef.current = true;
     setIsListening(true);
     setSecondsLeft(VOICE_LIMIT_SECONDS);
     setVoiceFeedback(
-      "Tell what food you are taking, say 'upload photo' to pick an image, or say 'save meal' to save."
+      "Tell what food you are taking (for example: today I ate idli sambar). I will pick the photo and save it. You can also say 'upload photo' or 'save meal'."
     );
 
     let remaining = VOICE_LIMIT_SECONDS;
@@ -818,6 +1185,49 @@ export default function DietPlanPage() {
             </button>
           </div>
         </header>
+        <motion.section
+  initial={{ opacity: 0, y: 16 }}
+  animate={{ opacity: 1, y: 0 }}
+  className="grid md:grid-cols-2 items-center gap-5 p-5 sm:p-8 rounded-[32px] bg-gradient-to-br from-purple-800 via-pink-600 to-rose-500 text-white shadow-xl"
+>
+  <div className="text-center md:text-left">
+    <span className="inline-flex items-center gap-1.5 bg-white/20 rounded-full px-4 py-1.5 text-xs font-bold">
+      <Heart className="w-3.5 h-3.5 fill-white" />
+      బామ్మ ప్రేమతో
+    </span>
+
+    <h2 className="mt-4 text-2xl sm:text-4xl font-extrabold leading-snug">
+      అమ్మా, భోజనం చేశావా తల్లీ?
+    </h2>
+    <p className="mt-2 text-sm sm:text-base text-pink-50">
+      Eat on time, for you and your little one.
+    </p>
+
+    <div className="mt-4 flex flex-wrap justify-center md:justify-start gap-2 text-sm font-semibold">
+      <span className="bg-white/15 rounded-2xl px-4 py-2">
+        🍽️ Meals today: {meals.filter((m) => new Date(m.id).toDateString() === new Date().toDateString()).length}
+      </span>
+      <span className="bg-white/15 rounded-2xl px-4 py-2">
+        💧 Water: {waterGlasses} glasses
+      </span>
+    </div>
+
+    <button
+      type="button"
+      onClick={handleAskWhatFood}
+      className="mt-5 inline-flex items-center gap-2 bg-white text-pink-700 rounded-full px-6 py-3 text-sm font-bold shadow-lg hover:scale-105 transition cursor-pointer"
+    >
+      <Mic className="w-4 h-4" />
+      Tell Amma what you ate
+    </button>
+  </div>
+
+  <img
+    src="/images/home/bonding.jpeg"
+    alt="Grandmother lovingly caring for her pregnant granddaughter"
+    className="w-full rounded-3xl border-4 border-white/40 shadow-2xl"
+  />
+</motion.section>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <motion.div
@@ -908,9 +1318,10 @@ export default function DietPlanPage() {
                 </h2>
               </div>
               <p className="text-xs text-pink-700/80 mb-3">
-                Speak what you are eating (the meal dropdown updates automatically), say{" "}
-                <strong>“upload photo”</strong> to pick a photo, or say{" "}
-                <strong>“save meal”</strong> to save—or type manually.
+                Speak what you are eating, for example{" "}
+                <strong>“today I ate idli sambar”</strong> — the matching meal photo is picked
+                and saved automatically when it is in the selected gallery. You can also say <strong>“upload photo”</strong> or{" "}
+                <strong>“save meal”</strong>, or type manually.
               </p>
 
               <AmmaMealGuide
@@ -963,6 +1374,8 @@ export default function DietPlanPage() {
                     onChange={(e) => {
                       setMealSlot(e.target.value);
                       mealSlotRef.current = e.target.value;
+                      setSelectedGalleryImage("");
+                      selectedGalleryImageRef.current = "";
                     }}
                     className="sm:col-span-4 px-3 py-2.5 text-xs font-semibold rounded-xl border border-pink-200 bg-pink-50/40 focus:bg-white focus:outline-none focus:border-pink-500"
                   >
@@ -979,10 +1392,52 @@ export default function DietPlanPage() {
                     onChange={(e) => {
                       setMealName(e.target.value);
                       mealNameRef.current = e.target.value;
+                      setSelectedGalleryImage("");
+                      selectedGalleryImageRef.current = "";
                     }}
                     className="sm:col-span-8 px-3.5 py-2.5 text-sm rounded-xl border border-pink-200 bg-pink-50/40 focus:bg-white focus:outline-none focus:border-pink-500"
                   />
                 </div>
+
+                {/* Meal picture gallery changes with Breakfast, Lunch, Snacks, or Dinner. */}
+                {mealSlot && MEAL_GALLERIES[mealSlot] && (
+                  <div className="bg-pink-50/60 border border-pink-200 rounded-2xl p-3">
+                    <p className="text-xs font-bold text-pink-800 mb-2">
+                      {mealSlot} Photos — tap one or say the food name
+                    </p>
+                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-72 overflow-y-auto pr-1">
+                      {MEAL_GALLERIES[mealSlot].map((item) => {
+                        const selected = autoMealItem?.id === item.id || selectedGalleryImage === item.image;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => handlePickMeal(item, mealSlot)}
+                            className={`relative rounded-xl overflow-hidden border-2 text-left transition cursor-pointer bg-white ${
+                              selected
+                                ? "border-pink-600 ring-2 ring-pink-300"
+                                : "border-pink-100 hover:border-pink-400"
+                            }`}
+                          >
+                            <img
+                              src={item.image}
+                              alt={item.label}
+                              loading="lazy"
+                              onError={(e) => { e.currentTarget.style.visibility = "hidden"; }}
+                              className="w-full h-16 sm:h-20 object-cover"
+                            />
+                            <span className="block px-1.5 py-1 text-[10px] sm:text-[11px] font-semibold text-pink-900 leading-tight">
+                              {item.label}
+                            </span>
+                            {selected && (
+                              <CheckCircle2 className="absolute top-1 right-1 w-4 h-4 text-white bg-pink-600 rounded-full" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex flex-wrap items-center justify-between gap-3 bg-pink-50/60 border border-pink-200 rounded-2xl p-3">
                   <label className="inline-flex items-center gap-2 text-xs font-semibold text-pink-800 cursor-pointer">
@@ -1005,6 +1460,23 @@ export default function DietPlanPage() {
                     </span>
                   </div>
                 </div>
+
+                {/* Auto-picked meal photo preview */}
+                {!photoDataUrl && (selectedGalleryImage || autoMealItem) && (
+                  <div className="flex items-center gap-3 bg-emerald-50/70 p-2.5 rounded-2xl border border-emerald-200">
+                    <img
+                      src={selectedGalleryImage || autoMealItem.image}
+                      alt={autoMealItem?.label || mealName || "Selected meal"}
+                      className="w-16 h-16 rounded-xl object-cover border border-emerald-200"
+                    />
+                    <div className="flex-1 text-xs text-emerald-900">
+                      <p className="font-semibold">Photo selected: {autoMealItem?.label || mealName}</p>
+                      <p className="text-emerald-800/80 mt-0.5">
+                        It will be saved with your meal. Upload your own photo to replace it.
+                      </p>
+                    </div>
+                  </div>
+                )}
 
                 {photoDataUrl && (
                   <div className="flex items-center gap-3 bg-pink-50/50 p-2.5 rounded-2xl border border-pink-200">
@@ -1148,9 +1620,11 @@ export default function DietPlanPage() {
             <div className="mt-4 bg-pink-50/70 border border-pink-100 rounded-2xl p-3.5 text-xs text-pink-900">
               <p className="font-bold text-pink-700">Voice Shortcuts</p>
               <p className="mt-1 leading-relaxed">
-                Say <strong>Breakfast, Lunch, Snacks, or Dinner</strong> with your food to switch
-                the dropdown automatically, say <strong>“upload photo”</strong> to pick
-                an image, or say <strong>“save meal”</strong> to save.
+                Say <strong>“today I ate idli sambar”</strong> — the matching meal photo is picked and the
+                meal is saved automatically when it is in the selected gallery. Say{" "}
+                <strong>Breakfast, Lunch, Snacks, or Dinner</strong> with your food to switch the
+                dropdown, say <strong>“upload photo”</strong> to pick your own image, or say{" "}
+                <strong>“save meal”</strong> to save right away.
               </p>
             </div>
           </section>

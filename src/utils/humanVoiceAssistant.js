@@ -2,48 +2,31 @@ import { speakText, stopSpeech } from "./countryAndSpeech";
 
 const AUTO_VOICE_PREF_KEY = "amma_auto_human_voice";
 
-const WARM_FEMALE_HINTS = [
-  "natural",
-  "neural",
-  "online",
-  "female",
-  "woman",
-  "girl",
-  "priya",
-  "veena",
-  "shruti",
-  "swara",
-  "lekha",
-  "heera",
-  "aditi",
-  "kavya",
-  "ananya",
-  "samantha",
-  "victoria",
-  "zira",
-  "hazel",
-  "aria",
-  "ava",
-  "jenny",
-  "sonia",
+// Change these values to adjust the grandmother voice
+const GRANDMA_VOICE = {
+  pitch: 0.9, // lower = older sounding (try 0.8 to 1.0)
+  rate: { en: 0.8, hi: 0.78, te: 0.78 }, // lower = slower
+  volume: 0.95,
+  sentencePauseMs: 500,
+  commaPauseMs: 250,
+};
+
+const FEMALE_HINTS = [
+  "female", "woman", "priya", "veena", "shruti", "swara", "lekha", "heera",
+  "aditi", "kavya", "ananya", "neerja", "kalpana", "samantha", "victoria",
+  "zira", "hazel", "aria", "ava", "jenny", "sonia",
 ];
 
-const NON_MATERNAL_HINTS = [
-  "male",
-  "man",
-  "boy",
-  "ravi",
-  "prabhu",
-  "daniel",
-  "arthur",
-  "david",
-  "mark",
-  "alex",
-  "fred",
-  "rishi",
-  "guy",
-  "ryan",
+const MALE_HINTS = [
+  "male", "man", "boy", "ravi", "prabhu", "mohan", "madhur", "prabhat",
+  "hemant", "daniel", "arthur", "david", "mark", "alex", "fred", "rishi",
+  "guy", "ryan",
 ];
+
+const MALE_PATTERN = new RegExp(`\\b(${MALE_HINTS.join("|")})\\b`, "i");
+
+// Keeps the same voice on every page
+const chosenVoices = {};
 
 let activeSessionId = 0;
 
@@ -63,48 +46,21 @@ export function pickWarmMotherVoice(voices, localePrefix = "en") {
   if (!Array.isArray(voices) || voices.length === 0) return null;
 
   const prefix = String(localePrefix || "en").toLowerCase();
-  const exactLangVoices = voices.filter((v) =>
+  // Never read Telugu or Hindi with a voice of another language
+  const pool = voices.filter((v) =>
     String(v.lang || "").toLowerCase().startsWith(prefix)
   );
-  const pool = exactLangVoices.length > 0 ? exactLangVoices : voices;
 
   const scored = pool
     .map((voice) => {
       const hay = `${voice.name || ""} ${voice.voiceURI || ""}`.toLowerCase();
-      const lang = String(voice.lang || "").toLowerCase();
+      const lang = String(voice.lang || "").toLowerCase().replace("_", "-");
       let score = 0;
 
-      if (lang.startsWith(`${prefix}-in`)) score += 16;
-      else if (lang.startsWith(prefix)) score += 10;
-
-      if (
-        hay.includes("natural") ||
-        hay.includes("neural") ||
-        hay.includes("online") ||
-        hay.includes("wavenet")
-      ) {
-        score += 12;
-      }
-
-      if (hay.includes("female") || hay.includes("woman")) {
-        score += 15;
-      }
-
-      for (const hint of WARM_FEMALE_HINTS) {
-        if (hay.includes(hint)) score += 5;
-      }
-
-      const looksMale =
-        new RegExp(`\\b(${NON_MATERNAL_HINTS.join("|")})\\b`, "i").test(hay) &&
-        !hay.includes("female") &&
-        !hay.includes("woman");
-      if (looksMale) {
-        score -= 20;
-      }
-
-      if (voice.localService) {
-        score += 2;
-      }
+      if (lang.startsWith(`${prefix}-in`)) score += 20;
+      if (/natural|neural|wavenet|online|enhanced|premium/.test(hay)) score += 12;
+      if (FEMALE_HINTS.some((hint) => hay.includes(hint))) score += 20;
+      if (MALE_PATTERN.test(hay)) score -= 40;
 
       return { voice, score };
     })
@@ -113,12 +69,22 @@ export function pickWarmMotherVoice(voices, localePrefix = "en") {
   return scored[0]?.voice || null;
 }
 
+function getGrandmaVoice(lang) {
+  if (!chosenVoices[lang]) {
+    const voice = pickWarmMotherVoice(getSafeVoices(), lang);
+    if (voice) chosenVoices[lang] = voice;
+  }
+  return chosenVoices[lang] || null;
+}
+
+// Full sentences sound smoother; only very long ones are split at commas
 function splitWarmPhrases(text) {
   const cleaned = String(text || "").replace(/\s+/g, " ").trim();
   if (!cleaned) return [];
-  const chunks =
-    cleaned.match(/[^.!?।,;:]+[.!?।,;:]+|[^.!?।,;:]+$/g) || [cleaned];
-  return chunks.map((c) => c.trim()).filter(Boolean);
+  const sentences = cleaned.split(/(?<=[.!?।])\s+/);
+  return sentences.flatMap((s) =>
+    s.length > 140 ? s.split(/(?<=[,;:])\s+/) : [s]
+  );
 }
 
 function normalizeLangCode(raw) {
@@ -315,6 +281,10 @@ export function speakHumanConversational({
   const sessionId = ++activeSessionId;
   const activeLang = resolvePreferredVoiceLang(lang, extra);
   const phrases = splitWarmPhrases(text);
+  const synth =
+    typeof window !== "undefined" && "speechSynthesis" in window
+      ? window.speechSynthesis
+      : null;
 
   try {
     stopSpeech();
@@ -323,66 +293,45 @@ export function speakHumanConversational({
   }
 
   let cancelled = false;
-  let startedOnce = false;
-  let queueStarted = false;
+  let started = false;
+  let queued = false;
   let pauseTimer = null;
+  let voiceTimer = null;
 
   const isCurrent = () => !cancelled && sessionId === activeSessionId;
 
-  const clearTimersAndListeners = () => {
-    if (pauseTimer) {
-      clearTimeout(pauseTimer);
-      pauseTimer = null;
-    }
+  const cleanup = () => {
+    clearTimeout(pauseTimer);
+    clearTimeout(voiceTimer);
     if (typeof window !== "undefined") {
-      window.removeEventListener("pointerdown", handleGestureUnlock);
-      window.removeEventListener("keydown", handleGestureUnlock);
-      if (window.speechSynthesis) {
-        window.speechSynthesis.removeEventListener(
-          "voiceschanged",
-          handleVoicesChanged
-        );
-      }
+      window.removeEventListener("pointerdown", handleGesture);
+      window.removeEventListener("keydown", handleGesture);
     }
+    synth?.removeEventListener("voiceschanged", beginOnce);
   };
 
   const finishAll = () => {
     if (!isCurrent()) return;
     cancelled = true;
-    clearTimersAndListeners();
-    if (typeof onEnd === "function") {
-      onEnd();
-    }
+    cleanup();
+    onEnd?.();
   };
 
   const notifyStarted = () => {
-    if (!isCurrent() || startedOnce) return;
-    startedOnce = true;
-    if (typeof window !== "undefined") {
-      window.removeEventListener("pointerdown", handleGestureUnlock);
-      window.removeEventListener("keydown", handleGestureUnlock);
-    }
-    if (typeof onStart === "function") {
-      onStart();
-    }
+    if (!isCurrent() || started) return;
+    started = true;
+    window.removeEventListener("pointerdown", handleGesture);
+    window.removeEventListener("keydown", handleGesture);
+    onStart?.();
   };
 
   const fallbackToSpeakText = () => {
     if (!isCurrent()) return;
-    if (typeof speakText === "function") {
-      try {
-        speakText(
-          text,
-          activeLang,
-          () => notifyStarted(),
-          () => finishAll()
-        );
-        return;
-      } catch {
-        // Fall through
-      }
+    try {
+      speakText(text, activeLang, notifyStarted, finishAll);
+    } catch {
+      finishAll();
     }
-    finishAll();
   };
 
   const speakPhraseAt = (index) => {
@@ -392,112 +341,70 @@ export function speakHumanConversational({
       return;
     }
 
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      fallbackToSpeakText();
-      return;
-    }
-
-    const synth = window.speechSynthesis;
-    try {
-      if (synth.paused) synth.resume();
-    } catch {
-      // Ignore
-    }
-
     const phrase = phrases[index];
     const utterance = new SpeechSynthesisUtterance(phrase);
-    const voices = getSafeVoices();
-    const matchedVoice = pickWarmMotherVoice(voices, activeLang);
+    const voice = getGrandmaVoice(activeLang);
 
-    if (matchedVoice) {
-      utterance.voice = matchedVoice;
-      utterance.lang = matchedVoice.lang;
+    if (voice) {
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
     } else {
-      utterance.lang =
-        activeLang === "te" ? "te-IN" : activeLang === "hi" ? "hi-IN" : "en-IN";
+      utterance.lang = `${activeLang}-IN`;
     }
 
-    const endsSentence = /[.!?।]$/.test(phrase);
-    utterance.rate = activeLang === "en" ? 0.87 : 0.85;
-    utterance.pitch = 1.12;
-    utterance.volume = 1;
+    utterance.pitch = GRANDMA_VOICE.pitch;
+    utterance.rate = GRANDMA_VOICE.rate[activeLang];
+    utterance.volume = GRANDMA_VOICE.volume;
 
-    utterance.onstart = () => {
-      if (!isCurrent()) return;
-      notifyStarted();
+    const next = () => {
+      const pause = /[.!?।]$/.test(phrase)
+        ? GRANDMA_VOICE.sentencePauseMs
+        : GRANDMA_VOICE.commaPauseMs;
+      pauseTimer = setTimeout(() => speakPhraseAt(index + 1), pause);
     };
 
+    utterance.onstart = notifyStarted;
     utterance.onend = () => {
-      if (!isCurrent()) return;
-      if (index + 1 >= phrases.length) {
-        finishAll();
-        return;
-      }
-      const breathMs = endsSentence ? 240 : 120;
-      pauseTimer = setTimeout(() => {
-        speakPhraseAt(index + 1);
-      }, breathMs);
+      if (isCurrent()) next();
     };
-
     utterance.onerror = (event) => {
       if (!isCurrent()) return;
-      if (event?.error === "interrupted" || event?.error === "canceled") {
+      if (event?.error === "interrupted" || event?.error === "canceled") return;
+      // Autoplay blocked: wait for the user's first tap or key press
+      if (event?.error === "not-allowed") {
+        queued = false;
         return;
       }
-      if (!startedOnce) {
-        fallbackToSpeakText();
-        return;
-      }
-      if (index + 1 < phrases.length) {
-        pauseTimer = setTimeout(() => {
-          speakPhraseAt(index + 1);
-        }, 120);
-      } else {
-        finishAll();
-      }
+      if (!started) fallbackToSpeakText();
+      else next();
     };
 
     try {
+      if (synth.paused) synth.resume();
       synth.speak(utterance);
     } catch {
       fallbackToSpeakText();
     }
   };
 
-  function beginQueue() {
-    if (!isCurrent()) return;
-    if (!phrases.length) {
-      finishAll();
-      return;
-    }
+  function beginOnce() {
+    if (!isCurrent() || queued) return;
+    queued = true;
+    clearTimeout(voiceTimer);
+    synth.cancel();
 
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+    // No Telugu/Hindi voice on this device: use the app's other speech method
+    if (getSafeVoices().length && !getGrandmaVoice(activeLang)) {
       fallbackToSpeakText();
       return;
-    }
-
-    queueStarted = true;
-    try {
-      window.speechSynthesis.cancel();
-    } catch {
-      // Ignore
     }
     speakPhraseAt(0);
   }
 
-  function handleVoicesChanged() {
-    if (!isCurrent()) return;
-    if (!startedOnce && !queueStarted) {
-      beginQueue();
-    }
-  }
-
-  function handleGestureUnlock() {
-    if (!isCurrent()) return;
-    if (!startedOnce) {
-      queueStarted = false;
-      beginQueue();
-    }
+  function handleGesture() {
+    if (!isCurrent() || started) return;
+    queued = false;
+    beginOnce();
   }
 
   if (!phrases.length) {
@@ -505,25 +412,26 @@ export function speakHumanConversational({
     return () => {};
   }
 
-  beginQueue();
+  if (!synth) {
+    fallbackToSpeakText();
+  } else {
+    window.addEventListener("pointerdown", handleGesture, { once: true });
+    window.addEventListener("keydown", handleGesture, { once: true });
 
-  if (typeof window !== "undefined" && window.speechSynthesis) {
-    window.speechSynthesis.addEventListener("voiceschanged", handleVoicesChanged, {
-      once: true,
-    });
-    window.addEventListener("pointerdown", handleGestureUnlock, { once: true });
-    window.addEventListener("keydown", handleGestureUnlock, { once: true });
+    // Voices load late in some browsers; waiting avoids a random default voice
+    if (getSafeVoices().length) {
+      beginOnce();
+    } else {
+      synth.addEventListener("voiceschanged", beginOnce, { once: true });
+      voiceTimer = setTimeout(beginOnce, 700);
+    }
   }
 
   return () => {
     cancelled = true;
-    clearTimersAndListeners();
+    cleanup();
     try {
-      window.speechSynthesis?.cancel();
-    } catch {
-      // Ignore
-    }
-    try {
+      synth?.cancel();
       stopSpeech();
     } catch {
       // Ignore
